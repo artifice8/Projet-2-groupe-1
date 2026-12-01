@@ -16,3 +16,7 @@ textColor = "#FBF7EE"
 
 # Police sans empattement moderne et facile à lire
 font = "sans serif"
+
+[client]
+# Masque la barre d'outils développeur Streamlit (Deploy et menu)
+toolbarMode = "viewer"

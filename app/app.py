@@ -1,3 +1,4 @@
+import base64
 import html
 import random
 import urllib.parse
@@ -16,11 +17,15 @@ NOM_CINEMA = "Zeste d'humour"
 
 # Logo vectoriel intégré : cercle orange avec feuille vert canard (aucun emoji)
 SVG_ORANGE = (
-    '<svg class="icone-orange" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">'
+    '<svg xmlns="http://www.w3.org/2000/svg" class="icone-orange" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">'
     '<circle cx="12" cy="13.5" r="8.2" fill="#FC7138"/>'
     '<path d="M12 5.3 C12.4 2.4, 15.2 1.6, 17.6 2.6 C16.6 4.8, 14.3 5.7, 12 5.3 Z" fill="#008575"/>'
     '<path d="M12 5.4 L11.7 3.1" stroke="#008575" stroke-width="1.6" stroke-linecap="round"/>'
     "</svg>"
+)
+ICONE_ONGLET = (
+    "data:image/svg+xml;base64,"
+    + base64.b64encode(SVG_ORANGE.encode("utf-8")).decode("ascii")
 )
 
 # Chemin vers le dossier des données propres (fonctionne quel que soit le dossier de lancement)
@@ -142,43 +147,6 @@ def creer_affiche_maison(titre, annee):
     )
 
 
-def afficher_affiche(affiche, titre="", annee=None, id_imdb=None):
-    """Affiche l'affiche TMDB (ou une affiche maison si absente), cliquable si id_imdb est fourni."""
-    affiche_valide = pd.notna(affiche) and str(affiche).strip() != ""
-
-    if id_imdb is None:
-        if affiche_valide:
-            url_image = html.escape(f"{URL_BASE_AFFICHE}{affiche}")
-            st.markdown(
-                f'<div class="affiche-fiche"><img src="{url_image}" alt="Affiche du film"></div>',
-                unsafe_allow_html=True,
-            )
-        else:
-            st.markdown(
-                f'<div class="affiche-fiche">{creer_affiche_maison(titre, annee)}</div>',
-                unsafe_allow_html=True,
-            )
-        return
-
-    # Lien vers le film sélectionné dans la même page (?film=id_imdb)
-    lien = f"?film={urllib.parse.quote(str(id_imdb))}"
-    if affiche_valide:
-        url_image = html.escape(f"{URL_BASE_AFFICHE}{affiche}")
-        st.markdown(
-            f'<a class="lien-affiche" href="{lien}" target="_self">'
-            f'<img src="{url_image}" alt="Affiche du film">'
-            f"</a>",
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            f'<a class="lien-affiche" href="{lien}" target="_self">'
-            f"{creer_affiche_maison(titre, annee)}"
-            f"</a>",
-            unsafe_allow_html=True,
-        )
-
-
 def obtenir_resume(film):
     """Retourne (texte_resume, est_en_anglais) en privilégiant le résumé français."""
     resume_en = "" if pd.isna(film.get("resume")) else str(film.get("resume")).strip()
@@ -263,15 +231,14 @@ def appliquer_style():
         /* Importation des polices Google Fonts : PT Sans Narrow (titres) et Open Sans (texte) */
         @import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=PT+Sans+Narrow:wght@700&display=swap');
 
-        /* En-tête technique Streamlit réduit et transparent pour libérer le haut de page */
-        [data-testid="stHeader"] {
-            height: 2.2rem;
-            background: transparent;
+        /* Masque l'en-tête technique Streamlit (Deploy et menu) */
+        header[data-testid="stHeader"] {
+            display: none;
         }
 
         /* Marges de la page réduites et adaptées à tous les écrans */
         .block-container {
-            padding: 1.15rem clamp(0.75rem, 1.5vw, 1.8rem) 0.15rem clamp(0.75rem, 1.5vw, 1.8rem);
+            padding: 0.9rem clamp(0.75rem, 1.5vw, 1.8rem) 0.15rem clamp(0.75rem, 1.5vw, 1.8rem);
             max-width: 100%;
         }
 
@@ -490,7 +457,7 @@ def appliquer_style():
             background-color: #14100E;
             border: 1px solid #362D27;
             border-radius: 14px;
-            padding: clamp(0.85rem, 1.8vh, 1.5rem) clamp(1.4rem, 2.8vw, 2.4rem);
+            padding: clamp(0.65rem, 1.3vh, 1.2rem) clamp(1.4rem, 2.8vw, 2.4rem);
             margin-bottom: 1rem;
             box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
         }
@@ -544,8 +511,8 @@ def appliquer_style():
         }
         .hero-affiche-fiche {
             height: auto;
-            min-height: clamp(255px, 40vh, 500px);
-            margin-bottom: 0.75rem;
+            min-height: clamp(275px, 44.5vh, 520px);
+            margin-bottom: 0.55rem;
         }
         .hero-poster-fiche img,
         .hero-poster-fiche .affiche-maison {
@@ -561,6 +528,7 @@ def appliquer_style():
         .hero-infos {
             flex: 1;
             min-width: 0;
+            max-width: 75ch;
         }
         .hero-badge {
             display: inline-block;
@@ -600,50 +568,14 @@ def appliquer_style():
         .hero-resume {
             color: #FBF7EE;
             font-size: clamp(0.88rem, 1.55vh, 1.02rem);
-            line-height: 1.42;
-            margin: 0 0 0.5rem 0;
-            max-width: 72ch;
-            display: -webkit-box;
-            -webkit-line-clamp: 3;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
+            line-height: 1.38;
+            margin: 0 0 0.45rem 0;
+            max-width: 100%;
             text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-        }
-        .hero-resume-fiche {
-            -webkit-line-clamp: 4;
-            margin-bottom: 0.3rem;
         }
         .hero-resume-langue {
             color: #FCE3D6;
             font-weight: 600;
-        }
-        .hero-lire-suite {
-            margin-top: 0.15rem;
-            max-width: 72ch;
-        }
-        .hero-lire-suite summary {
-            color: #FC7138;
-            font-size: 0.88rem;
-            font-weight: 600;
-            cursor: pointer;
-            list-style: none;
-            display: inline-block;
-        }
-        .hero-lire-suite summary::-webkit-details-marker {
-            display: none;
-        }
-        .hero-lire-suite summary:hover {
-            text-decoration: underline;
-        }
-        .hero-affiche-fiche:has(.hero-lire-suite[open]) .hero-resume-fiche {
-            display: none;
-        }
-        .hero-resume-complet {
-            color: #FBF7EE;
-            font-size: clamp(0.88rem, 1.55vh, 1.02rem);
-            line-height: 1.42;
-            margin: 0.35rem 0 0 0;
-            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
         }
         .hero-equipe {
             color: #FCE3D6;
@@ -808,6 +740,7 @@ def appliquer_style():
         }
         a.carte-accueil-titre,
         a.carte-accueil-titre:visited {
+            flex-shrink: 0;
             font-family: 'PT Sans Narrow', sans-serif;
             font-size: clamp(1.12rem, 2.05vh, 1.38rem);
             font-weight: 700;
@@ -826,6 +759,7 @@ def appliquer_style():
         .carte-accueil-meta,
         .carte-accueil-note,
         .carte-accueil-real {
+            flex-shrink: 0;
             font-size: clamp(0.78rem, 1.38vh, 0.88rem);
             line-height: 1.25;
             color: #D8CEBE;
@@ -837,6 +771,7 @@ def appliquer_style():
             color: #FBF7EE;
         }
         .carte-accueil-genres {
+            flex-shrink: 0;
             display: flex;
             flex-wrap: wrap;
             gap: 0.22rem;
@@ -849,88 +784,33 @@ def appliquer_style():
             margin: 0;
         }
         .carte-accueil-resume {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
             font-size: clamp(0.79rem, 1.38vh, 0.9rem);
             line-height: 1.35;
             color: #FBF7EE;
             margin-top: 0.1rem;
-            display: -webkit-box;
-            -webkit-line-clamp: 4;
-            -webkit-box-orient: vertical;
             overflow: hidden;
+            -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.3em), transparent 100%);
+            mask-image: linear-gradient(to bottom, #000 calc(100% - 1.3em), transparent 100%);
         }
 
-        /* Cartes de la fiche et des recommandations : fond sombre #2B2420 et bordure discrète */
-        [data-testid="stVerticalBlockBorderWrapper"] {
-            background-color: #2B2420;
-            border-color: #3E342E;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        /* Variante 5 colonnes pour les recommandations sous le bandeau film */
+        .carte-reco {
+            height: clamp(210px, 31.5vh, 420px);
         }
-
-        /* Affiche de la fiche : s'adapte à la largeur de la colonne tout en gardant ses proportions */
-        .affiche-fiche {
-            display: flex;
-            justify-content: center;
+        .carte-reco a.carte-accueil-titre {
+            font-size: clamp(0.98rem, 1.8vh, 1.2rem);
         }
-        .affiche-fiche img {
-            width: 100%;
-            max-height: clamp(180px, 34vh, 320px);
-            height: auto;
-            object-fit: contain;
-            border-radius: 8px;
+        .carte-reco .carte-accueil-meta,
+        .carte-reco .carte-accueil-note,
+        .carte-reco .carte-accueil-real {
+            font-size: clamp(0.74rem, 1.28vh, 0.84rem);
         }
-
-        /* Zone fixe pour le titre des cartes afin de garder toutes les colonnes alignées */
-        .titre-carte {
-            height: 2.55em;
-            line-height: 1.28;
-            font-size: 0.94rem;
-            color: #FBF7EE;
-            overflow: hidden;
-            margin-bottom: 0.2rem;
-        }
-        .note-carte {
-            font-size: clamp(0.84rem, 1.35vh, 0.95rem);
-            color: #FBF7EE;
-            margin-bottom: 0.22rem;
-            white-space: nowrap;
-        }
-
-        /* Zone discrète et à hauteur fixe pour réalisateur et acteurs sur chaque carte */
-        .equipe-carte {
-            height: 3.4em;
-            line-height: 1.25;
-            overflow: hidden;
-            font-size: 0.79rem;
-            color: #D8CEBE;
-            margin-top: 0.15rem;
-        }
-
-        /* Cadre d'affiche des 5 recommandations (nettement plus petit que l'affiche du bandeau) */
-        a.lien-affiche {
-            height: clamp(135px, 18vh, 210px);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-            border-radius: 8px;
-            cursor: pointer;
-            text-decoration: none;
-            margin-bottom: 0.35rem;
-        }
-
-        /* Affiche : garde ses proportions exactes et s'agrandit légèrement au survol */
-        a.lien-affiche img {
-            max-width: 100%;
-            max-height: 100%;
-            width: auto;
-            height: auto;
-            object-fit: contain;
-            border-radius: 6px;
-            transition: transform 0.2s ease;
-        }
-        a.lien-affiche:hover img {
-            transform: scale(1.04);
+        .carte-reco .carte-accueil-resume {
+            font-size: clamp(0.74rem, 1.28vh, 0.84rem);
+            line-height: 1.3;
         }
 
         /* Affiche maison quand l'affiche TMDB manque : proportions 2:3 et dégradé de la charte */
@@ -950,16 +830,11 @@ def appliquer_style():
             box-shadow: 0 2px 6px rgba(34, 34, 34, 0.1);
             transition: transform 0.2s ease;
         }
-        .affiche-fiche .affiche-maison {
+        a.carte-accueil-affiche .affiche-maison {
             width: 100%;
-            max-height: clamp(180px, 34vh, 320px);
-        }
-        a.lien-affiche .affiche-maison {
             height: 100%;
-            width: auto;
-            max-width: 100%;
         }
-        a.lien-affiche:hover .affiche-maison {
+        a.carte-accueil-affiche:hover .affiche-maison {
             transform: scale(1.02);
         }
         .affiche-maison-marque {
@@ -983,9 +858,6 @@ def appliquer_style():
             -webkit-line-clamp: 5;
             -webkit-box-orient: vertical;
         }
-        .affiche-fiche .affiche-maison-titre {
-            font-size: clamp(0.88rem, 1.8vh, 1.2rem);
-        }
         .affiche-maison-annee {
             font-size: 0.82rem;
             font-weight: 600;
@@ -1005,11 +877,28 @@ def appliquer_style():
             margin: 0.15rem 0.25rem 0.15rem 0;
         }
 
-        /* Ajustement pour écrans plus compacts (ex. petits ordinateurs portables et 1600 × 900) */
-        @media (max-width: 1200px) {
-            a.lien-affiche {
-                height: clamp(125px, 17vh, 190px);
+        /* Sous 1 800 px : les 5 recommandations passent en format vertical pour garder le texte lisible */
+        @media (max-width: 1800px) {
+            .carte-reco {
+                flex-direction: column;
+                height: clamp(295px, 41vh, 420px);
             }
+            .carte-reco a.carte-accueil-affiche {
+                width: 100%;
+                height: clamp(140px, 21vh, 215px);
+                aspect-ratio: auto;
+            }
+            .carte-reco a.carte-accueil-affiche img {
+                object-position: center 20%;
+            }
+            .carte-reco .carte-accueil-infos {
+                width: 100%;
+                flex: 1;
+                height: auto;
+                min-height: 0;
+            }
+        }
+        @media (max-width: 1200px) {
             .carte-accueil {
                 height: clamp(235px, 38vh, 420px);
             }
@@ -1020,21 +909,64 @@ def appliquer_style():
             }
             .hero-affiche-fiche {
                 height: auto;
-                min-height: clamp(240px, 39.5vh, 325px);
+                min-height: clamp(220px, 35vh, 285px);
             }
             a.hero-poster img,
             .hero-poster-fiche img,
             .hero-poster-fiche .affiche-maison {
-                height: clamp(190px, 31vh, 275px);
+                height: clamp(185px, 30vh, 265px);
             }
             .carte-accueil {
                 height: clamp(225px, 36.5vh, 315px);
             }
-            a.lien-affiche {
-                height: clamp(115px, 15.5vh, 165px);
+            .carte-reco {
+                height: clamp(200px, 32vh, 275px);
+            }
+        }
+        @media (max-width: 1800px) and (max-height: 840px) {
+            .carte-reco {
+                height: clamp(275px, 38.5vh, 330px);
+            }
+            .carte-reco a.carte-accueil-affiche {
+                height: clamp(130px, 18vh, 170px);
             }
         }
         @media (max-width: 768px) {
+            [data-testid="stHorizontalBlock"]:has(.nav-logo) {
+                flex-wrap: wrap;
+                gap: 0.45rem;
+                padding: 0.5rem 0.75rem;
+            }
+            [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:nth-child(1),
+            [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:nth-child(2) {
+                flex: 1 1 100%;
+                width: 100%;
+                min-width: 100%;
+            }
+            [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard) {
+                flex: 1 1 auto;
+                width: auto;
+                min-width: 0;
+                justify-content: flex-start;
+            }
+            [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-on),
+            [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-off) {
+                flex: 0 0 auto;
+                width: auto;
+                min-width: 0;
+                justify-content: flex-end;
+            }
+            [data-testid="stHorizontalBlock"]:has(.ancrage-cat) {
+                flex-wrap: wrap;
+            }
+            .carte-accueil,
+            .carte-reco {
+                height: auto;
+                min-height: 220px;
+            }
+            .hero-affiche {
+                height: auto;
+            }
             .hero-contenu {
                 flex-direction: column;
                 align-items: flex-start;
@@ -1046,12 +978,21 @@ def appliquer_style():
     )
 
 
-# Configuration générale de la page Streamlit (sans barre latérale)
-st.set_page_config(
-    page_title=NOM_CINEMA,
-    layout="wide",
-    initial_sidebar_state="collapsed",
-)
+# Configuration générale de la page Streamlit (sans barre latérale, favicon SVG avec secours emoji)
+try:
+    st.set_page_config(
+        page_title=NOM_CINEMA,
+        page_icon=ICONE_ONGLET,
+        layout="wide",
+        initial_sidebar_state="collapsed",
+    )
+except Exception:
+    st.set_page_config(
+        page_title=NOM_CINEMA,
+        page_icon="🍊",
+        layout="wide",
+        initial_sidebar_state="collapsed",
+    )
 
 # Application du style CSS regroupé en haut de page
 appliquer_style()
@@ -1228,15 +1169,8 @@ def afficher_hero_affiche(film, mode_fiche=False):
             else ""
         )
         lignes_hero.append(
-            f'<p class="hero-resume hero-resume-fiche">{prefixe_langue}{html.escape(resume_texte)}</p>'
+            f'<p class="hero-resume">{prefixe_langue}{html.escape(resume_texte)}</p>'
         )
-        if len(resume_texte) > 320:
-            lignes_hero.append(
-                '<details class="hero-lire-suite">'
-                "<summary>Lire la suite</summary>"
-                f'<p class="hero-resume-complet">{prefixe_langue}{html.escape(resume_texte)}</p>'
-                "</details>"
-            )
     else:
         genres_fr = traduire_genres(film["genres"])
         meta_html = (
@@ -1272,47 +1206,75 @@ def obtenir_films_categorie(sous_ensemble, id_exclu=None, limite=20):
     )
 
 
-def afficher_grille_accueil(films):
-    """Affiche jusqu'à 4 cartes horizontales sur une ligne."""
+def afficher_grille_films(films, mode_reco=False):
+    """Affiche une ligne de cartes horizontales (4 sur l'accueil, 5 pour les recommandations)."""
     if films.empty:
         return
 
-    colonnes = st.columns(4)
+    nb_colonnes = 5 if mode_reco else 4
+    classe_carte = "carte-accueil carte-reco" if mode_reco else "carte-accueil"
+    colonnes = st.columns(nb_colonnes)
+
     for col, (_, film) in zip(colonnes, films.iterrows()):
         with col:
             lien = f"?film={urllib.parse.quote(str(film['id_imdb']))}"
-            url_image = html.escape(f"{URL_BASE_AFFICHE}{film['affiche']}")
-            titre_html = html.escape(str(film["titre"]))
-
-            duree_formatee = formater_duree(film["duree_min"])
-            if pd.notna(film["annee"]):
-                meta_duree = f"{int(film['annee'])} · {duree_formatee}"
+            affiche_valide = pd.notna(film["affiche"]) and str(film["affiche"]).strip() != ""
+            if affiche_valide:
+                url_image = html.escape(f"{URL_BASE_AFFICHE}{film['affiche']}")
+                poster_html = f'<img src="{url_image}" alt="Affiche du film">'
             else:
-                meta_duree = duree_formatee
+                poster_html = creer_affiche_maison(film["titre"], film["annee"])
 
+            titre_html = html.escape(str(film["titre"]))
             etoiles = formater_etoiles(film["note_imdb"])
-            pastilles = generer_pastilles_html(film["genres"])
             realisateur = limiter_noms(film.get("realisateur"), limite=1)
             resume_texte, _ = obtenir_resume(film)
 
             lignes_carte = [
-                '<div class="carte-accueil">',
+                f'<div class="{classe_carte}">',
                 f'<a class="carte-accueil-affiche" href="{lien}" target="_self">'
-                f'<img src="{url_image}" alt="Affiche du film">'
+                f"{poster_html}"
                 "</a>",
                 '<div class="carte-accueil-infos">',
                 f'<a class="carte-accueil-titre" href="{lien}" target="_self">'
                 f"<span>{titre_html}</span>"
                 "</a>",
-                f'<div class="carte-accueil-meta">{html.escape(meta_duree)}</div>',
-                f'<div class="carte-accueil-note">{etoiles} <strong>{film["note_imdb"]}</strong></div>',
             ]
-            if pastilles:
-                lignes_carte.append(f'<div class="carte-accueil-genres">{pastilles}</div>')
-            if realisateur:
+
+            if mode_reco:
+                annee_texte = f"{int(film['annee'])} · " if pd.notna(film["annee"]) else ""
                 lignes_carte.append(
-                    f'<div class="carte-accueil-real">de {html.escape(realisateur)}</div>'
+                    f'<div class="carte-accueil-note">{html.escape(annee_texte)}{etoiles} <strong>{film["note_imdb"]}</strong></div>'
                 )
+                if realisateur:
+                    lignes_carte.append(
+                        f'<div class="carte-accueil-real">de {html.escape(realisateur)}</div>'
+                    )
+                acteurs = limiter_noms(film.get("acteurs"), limite=2)
+                if acteurs:
+                    lignes_carte.append(
+                        f'<div class="carte-accueil-real">avec {html.escape(acteurs)}</div>'
+                    )
+            else:
+                duree_formatee = formater_duree(film["duree_min"])
+                if pd.notna(film["annee"]):
+                    meta_duree = f"{int(film['annee'])} · {duree_formatee}"
+                else:
+                    meta_duree = duree_formatee
+                lignes_carte.extend(
+                    [
+                        f'<div class="carte-accueil-meta">{html.escape(meta_duree)}</div>',
+                        f'<div class="carte-accueil-note">{etoiles} <strong>{film["note_imdb"]}</strong></div>',
+                    ]
+                )
+                pastilles = generer_pastilles_html(film["genres"])
+                if pastilles:
+                    lignes_carte.append(f'<div class="carte-accueil-genres">{pastilles}</div>')
+                if realisateur:
+                    lignes_carte.append(
+                        f'<div class="carte-accueil-real">de {html.escape(realisateur)}</div>'
+                    )
+
             lignes_carte.extend(
                 [
                     f'<div class="carte-accueil-resume">{html.escape(resume_texte)}</div>',
@@ -1321,29 +1283,6 @@ def afficher_grille_accueil(films):
                 ]
             )
             st.markdown("\n".join(lignes_carte), unsafe_allow_html=True)
-
-
-def afficher_base_carte(film):
-    """Affiche l'affiche cliquable, le titre et la ligne année · étoiles · note d'une carte."""
-    afficher_affiche(
-        film["affiche"],
-        titre=film["titre"],
-        annee=film["annee"],
-        id_imdb=film["id_imdb"],
-    )
-
-    titre_securise = html.escape(str(film["titre"]))
-    st.markdown(
-        f'<div class="titre-carte"><strong>{titre_securise}</strong></div>',
-        unsafe_allow_html=True,
-    )
-
-    etoiles = formater_etoiles(film["note_imdb"])
-    if pd.notna(film["annee"]):
-        ligne_note = f"{int(film['annee'])} · {etoiles} {film['note_imdb']}"
-    else:
-        ligne_note = f"{etoiles} {film['note_imdb']}"
-    st.markdown(f'<div class="note-carte">{ligne_note}</div>', unsafe_allow_html=True)
 
 
 def injecter_sons(sons_actifs):
@@ -1707,7 +1646,7 @@ if st.session_state["position_choisie"] is None:
 
     # Affichage des 4 films de la page courante
     debut = page_courante * 4
-    afficher_grille_accueil(films_categorie.iloc[debut : debut + 4])
+    afficher_grille_films(films_categorie.iloc[debut : debut + 4])
 else:
     position_choisie = st.session_state["position_choisie"]
     film_choisi = data.iloc[position_choisie]
@@ -1717,36 +1656,10 @@ else:
     # Grand bandeau sombre du film choisi sur toute la largeur (même style que l'accueil)
     afficher_hero_affiche(film_choisi, mode_fiche=True)
 
-    # 5 recommandations en dessous sur toute la largeur avec affiches plus petites
+    # 5 recommandations en dessous sur une ligne avec le même modèle de carte que l'accueil
     st.subheader(f"Vous avez aimé {film_choisi['titre']} ? Vous allez adorer…")
     st.caption("Cliquez sur une affiche pour explorer ce film")
-
-    colonnes = st.columns(5)
-
-    for col, (_, film) in zip(colonnes, recommandations.iterrows()):
-        with col:
-            with st.container(border=True):
-                afficher_base_carte(film)
-
-                # Réalisateur (1er) et 2 premiers acteurs en texte discret à hauteur fixe
-                lignes_equipe = []
-                realisateur_reco = limiter_noms(film.get("realisateur"), limite=1)
-                if realisateur_reco:
-                    lignes_equipe.append(f"de {html.escape(realisateur_reco)}")
-                acteurs_reco = limiter_noms(film.get("acteurs"), limite=2)
-                if acteurs_reco:
-                    lignes_equipe.append(f"avec {html.escape(acteurs_reco)}")
-                st.markdown(
-                    f'<div class="equipe-carte">{"<br>".join(lignes_equipe)}</div>',
-                    unsafe_allow_html=True,
-                )
-
-            # Résumé dépliable sous chaque carte de recommandation
-            with st.expander("Résumé"):
-                resume_reco, est_anglais_reco = obtenir_resume(film)
-                if est_anglais_reco:
-                    st.caption("(en anglais)")
-                st.write(resume_reco)
+    afficher_grille_films(recommandations, mode_reco=True)
 
 # Pied de page discret tout en bas à droite
 st.markdown(
