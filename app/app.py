@@ -15,12 +15,21 @@ from streamlit_searchbox import st_searchbox
 # Nom du cinéma affiché dans l'onglet et en haut de la page
 NOM_CINEMA = "Zeste d'humour"
 
-# Logo vectoriel intégré : cercle orange avec feuille vert canard (aucun emoji)
+# Logo vectoriel intégré : mascotte orange souriante et clignant de l'œil avec sa feuille (aucun emoji)
 SVG_ORANGE = (
-    '<svg xmlns="http://www.w3.org/2000/svg" class="icone-orange" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">'
-    '<circle cx="12" cy="13.5" r="8.2" fill="#FC7138"/>'
-    '<path d="M12 5.3 C12.4 2.4, 15.2 1.6, 17.6 2.6 C16.6 4.8, 14.3 5.7, 12 5.3 Z" fill="#008575"/>'
-    '<path d="M12 5.4 L11.7 3.1" stroke="#008575" stroke-width="1.6" stroke-linecap="round"/>'
+    '<svg xmlns="http://www.w3.org/2000/svg" class="icone-orange" viewBox="0 0 100 100" width="1em" height="1em" aria-hidden="true">'
+    '<path d="M53 22 C56 11, 70 4, 87 10 C82 21, 69 26, 53 22 Z" fill="#387C70"/>'
+    '<path d="M54 21.5 C64 15, 74 12, 84 11" fill="none" stroke="#A8E1D3" stroke-width="2.2" stroke-linecap="round"/>'
+    '<circle cx="50" cy="57" r="38" fill="#E36C38"/>'
+    '<path d="M22.5 46 A30 30 0 0 1 42 28" fill="none" stroke="#EE9B74" stroke-width="6.5" stroke-linecap="round"/>'
+    '<circle cx="42.5" cy="28" r="1.4" fill="#C8592C" opacity="0.6"/>'
+    '<circle cx="29" cy="36.5" r="1.3" fill="#C8592C" opacity="0.6"/>'
+    '<circle cx="75.5" cy="42.5" r="1.4" fill="#C8592C" opacity="0.6"/>'
+    '<circle cx="69" cy="77" r="1.6" fill="#C8592C" opacity="0.6"/>'
+    '<circle cx="61" cy="86" r="1.3" fill="#C8592C" opacity="0.6"/>'
+    '<ellipse cx="37.5" cy="51.5" rx="4.2" ry="5.6" fill="#5C4D3C"/>'
+    '<path d="M55.5 53 Q63 42.5 70.5 52.5" fill="none" stroke="#5C4D3C" stroke-width="4.6" stroke-linecap="round"/>'
+    '<path d="M31 67.5 Q50.5 83.5 70 66.5" fill="none" stroke="#5C4D3C" stroke-width="5" stroke-linecap="round"/>'
     "</svg>"
 )
 ICONE_ONGLET = (
@@ -452,6 +461,10 @@ def appliquer_style():
         .icone-orange {
             flex-shrink: 0;
             display: inline-block;
+        }
+        .nav-logo .icone-orange {
+            width: 1.28em;
+            height: 1.28em;
         }
 
         /* Étoiles partielles superposées (fond gris #5C5852, remplissage orange #FC7138) */
