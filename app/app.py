@@ -27,11 +27,43 @@ ICONE_ONGLET = (
     "data:image/svg+xml;base64,"
     + base64.b64encode(SVG_ORANGE.encode("utf-8")).decode("ascii")
 )
+SVG_FLECHE_EXTERNE = (
+    '<svg viewBox="0 0 24 24" width="0.92em" height="0.92em" fill="none" stroke="currentColor" '
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" '
+    'style="flex-shrink: 0;">'
+    '<path d="M7 17L17 7"/><path d="M7 7h10v10"/>'
+    "</svg>"
+)
+SVG_YOUTUBE = (
+    '<svg viewBox="0 0 24 17" width="18" height="13" aria-hidden="true" style="flex-shrink: 0;">'
+    '<rect width="24" height="17" rx="4" fill="#FF0000"/>'
+    '<polygon points="9.5 4.2 9.5 12.8 16.8 8.5" fill="#FFFFFF"/>'
+    "</svg>"
+)
+CHEMIN_COEUR_SVG = (
+    "M12 20.6C12 20.6 4 15.2 4 9.5C4 6.8 6.1 4.8 8.6 4.8"
+    "C10.2 4.8 11.4 5.7 12 6.8C12.6 5.7 13.8 4.8 15.4 4.8"
+    "C17.9 4.8 20 6.8 20 9.5C20 15.2 12 20.6 12 20.6Z"
+)
+SVG_COEUR_VIDE = (
+    '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#FBF7EE" '
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    f'<path d="{CHEMIN_COEUR_SVG}"/>'
+    "</svg>"
+)
+SVG_COEUR_PLEIN = (
+    '<svg viewBox="0 0 24 24" width="17" height="17" fill="#FC7138" stroke="#FC7138" '
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    f'<path d="{CHEMIN_COEUR_SVG}"/>'
+    "</svg>"
+)
+MAX_FAVORIS = 50
 
 # Chemin vers le dossier des données propres (fonctionne quel que soit le dossier de lancement)
 DOSSIER = Path(__file__).parent.parent / "data" / "propre"
 FICHIER_RESUMES_FR = Path(__file__).parent / "resumes_fr.csv"
 FICHIER_EQUIPE = Path(__file__).parent / "equipe_films.csv"
+FICHIER_BANDES_ANNONCES = Path(__file__).parent / "bandes_annonces.csv"
 URL_BASE_AFFICHE = "https://image.tmdb.org/t/p/w500"
 
 # Dictionnaire pour traduire les 21 genres du catalogue uniquement à l'affichage
@@ -94,6 +126,20 @@ def charger_equipe(chemin, date_modification):
     return pd.read_csv(
         chemin,
         dtype={"id_imdb": str, "realisateur": str, "acteurs": str, "scenaristes": str},
+        keep_default_na=False,
+    )
+
+
+@st.cache_data
+def charger_bandes_annonces(chemin, date_modification):
+    """Charge les identifiants YouTube des bandes-annonces depuis app/bandes_annonces.csv.
+
+    Le paramètre `date_modification` sert uniquement de clé de cache pour que
+    Streamlit recharge automatiquement le fichier dès qu'il est modifié sur disque.
+    """
+    return pd.read_csv(
+        chemin,
+        dtype={"id_imdb": str, "youtube_id": str},
         keep_default_na=False,
     )
 
@@ -324,13 +370,67 @@ def appliquer_style():
         }
 
         /* Barre de navigation plus sombre que le fond (#14100E) pour garder du relief */
+        [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :has(.nav-logo) {
+            position: relative;
+            z-index: 50;
+            overflow: visible !important;
+        }
         [data-testid="stHorizontalBlock"]:has(.nav-logo) {
+            position: relative;
+            z-index: 50;
+            overflow: visible !important;
             background-color: #14100E;
             border: 1px solid #362D27;
-            padding: 0.35rem 1.2rem;
+            padding: 0.45rem 1.2rem;
             border-radius: 12px;
+            gap: 0.65rem;
+            align-items: center;
             margin-bottom: -0.35rem;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        }
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:nth-child(1) {
+            flex: 0 0 auto;
+            width: auto;
+            height: 2.5rem;
+            display: flex;
+            align-items: center;
+        }
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:nth-child(1) [data-testid="stVerticalBlock"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:nth-child(1) [data-testid="stElementContainer"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:nth-child(1) [data-testid="stMarkdown"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:nth-child(1) [data-testid="stMarkdownContainer"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) .nav-logo-wrap {
+            width: auto;
+            height: 2.5rem;
+            margin: 0 !important;
+            padding: 0 !important;
+            display: flex;
+            align-items: center;
+        }
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:nth-child(2) {
+            position: relative;
+            margin-left: auto;
+            flex: 0 1 clamp(240px, 26vw, 410px);
+            width: clamp(240px, 26vw, 410px);
+            max-width: clamp(240px, 26vw, 410px);
+            min-width: 14rem;
+            height: 2.5rem;
+            overflow: visible !important;
+            display: block;
+        }
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:nth-child(2) div {
+            width: 100%;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: visible !important;
+        }
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:nth-child(2) iframe {
+            position: absolute !important;
+            top: -19px !important;
+            left: 0;
+            width: 100% !important;
+            max-height: none !important;
+            z-index: 60;
         }
         a.nav-logo,
         a.nav-logo:hover,
@@ -380,6 +480,7 @@ def appliquer_style():
         [data-testid="stElementContainer"]:has(.ancrage-hasard) {
             display: none;
         }
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.nav-ma-liste),
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard),
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-on),
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-off) {
@@ -389,8 +490,66 @@ def appliquer_style():
             align-items: center;
             justify-content: flex-end;
         }
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.nav-ma-liste) [data-testid="stVerticalBlock"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard) [data-testid="stVerticalBlock"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-on) [data-testid="stVerticalBlock"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-off) [data-testid="stVerticalBlock"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.nav-ma-liste) [data-testid="stElementContainer"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) [data-testid="stElementContainer"]:has(button),
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard) [data-testid="stButton"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-on) [data-testid="stButton"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-off) [data-testid="stButton"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) [data-testid="stElementContainer"]:has(.nav-ma-liste),
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) [data-testid="stElementContainer"]:has(.nav-ma-liste) [data-testid="stMarkdown"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) [data-testid="stElementContainer"]:has(.nav-ma-liste) [data-testid="stMarkdownContainer"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) .nav-ma-liste-wrap {
+            width: auto;
+            height: 2.5rem;
+            min-height: 2.5rem;
+            margin: 0 !important;
+            padding: 0 !important;
+            display: flex;
+            align-items: center;
+            gap: 0;
+        }
+        a.nav-ma-liste,
+        a.nav-ma-liste:visited {
+            box-sizing: border-box;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            height: 2.5rem;
+            min-height: 2.5rem;
+            margin: 0 !important;
+            padding: 0 0.95rem;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background-color: rgba(255, 255, 255, 0.08);
+            color: #FBF7EE;
+            font-size: 0.92rem;
+            font-weight: 600;
+            line-height: 1;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        a.nav-ma-liste:hover,
+        a.nav-ma-liste.actif,
+        a.nav-ma-liste.actif:visited {
+            background-color: rgba(252, 113, 56, 0.18);
+            border-color: #FC7138;
+            color: #FC7138;
+        }
+        a.nav-ma-liste svg {
+            display: block;
+            width: 15px;
+            height: 15px;
+            flex-shrink: 0;
+        }
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-on) button,
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-off) button {
+            box-sizing: border-box;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -398,6 +557,7 @@ def appliquer_style():
             height: 2.5rem;
             min-width: 2.5rem;
             min-height: 2.5rem;
+            margin: 0 !important;
             padding: 0;
             border-radius: 50%;
             background-color: rgba(255, 255, 255, 0.08);
@@ -433,10 +593,25 @@ def appliquer_style():
             background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FBF7EE' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='11 5 6 9 2 9 2 15 6 15 11 19 11 5'/%3E%3Cline x1='22' y1='9' x2='16' y2='15'/%3E%3Cline x1='16' y1='9' x2='22' y2='15'/%3E%3C/svg%3E");
         }
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard) button {
+            box-sizing: border-box;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 0.45rem;
+            height: 2.5rem;
+            min-height: 2.5rem;
+            margin: 0 !important;
+            padding: 0 1rem;
+            border-radius: 8px;
+            font-size: 0.92rem;
+            font-weight: 600;
+            line-height: 1;
+        }
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard) button p {
+            margin: 0;
+            font-size: inherit;
+            font-weight: inherit;
+            line-height: 1;
         }
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard) button::before {
             content: "";
@@ -447,19 +622,28 @@ def appliquer_style():
             background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FBF7EE' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='4'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.1' fill='%23FBF7EE' stroke='none'/%3E%3Ccircle cx='15.5' cy='8.5' r='1.1' fill='%23FBF7EE' stroke='none'/%3E%3Ccircle cx='12' cy='12' r='1.1' fill='%23FBF7EE' stroke='none'/%3E%3Ccircle cx='8.5' cy='15.5' r='1.1' fill='%23FBF7EE' stroke='none'/%3E%3Ccircle cx='15.5' cy='15.5' r='1.1' fill='%23FBF7EE' stroke='none'/%3E%3C/svg%3E") center/contain no-repeat;
         }
 
-        /* Section « À l'affiche » (~37,5 % de la hauteur d'écran) avec fond flouté et voile sombre */
-        .hero-affiche {
+        /* Section « À l'affiche » et bandeau du film choisi avec fond flouté et voile sombre */
+        .st-key-hero_bandeau,
+        .st-key-hero_bandeau_fiche {
             position: relative;
             overflow: hidden;
             display: flex;
-            align-items: center;
-            height: clamp(250px, 37.5vh, 520px);
+            flex-direction: column;
+            justify-content: center;
+            gap: 0;
+            height: clamp(290px, 42.5vh, 560px);
             background-color: #14100E;
             border: 1px solid #362D27;
             border-radius: 14px;
-            padding: clamp(0.65rem, 1.3vh, 1.2rem) clamp(1.4rem, 2.8vw, 2.4rem);
+            padding: clamp(0.75rem, 1.5vh, 1.35rem) clamp(1.4rem, 2.8vw, 2.4rem);
             margin-bottom: 1rem;
             box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+        }
+        [data-testid="stElementContainer"]:has(.hero-fond) {
+            position: absolute;
+            inset: 0;
+            z-index: 0;
+            margin: 0;
         }
         .hero-fond {
             position: absolute;
@@ -482,13 +666,21 @@ def appliquer_style():
             );
             z-index: 1;
         }
-        .hero-contenu {
+        .st-key-hero_contenu {
             position: relative;
             z-index: 2;
             width: 100%;
-            display: flex;
-            align-items: center;
             gap: clamp(1.2rem, 2.6vw, 2.4rem);
+            align-items: center;
+        }
+        .st-key-hero_contenu > [data-testid="stElementContainer"]:first-child {
+            flex: 0 0 auto;
+            width: auto;
+        }
+        .hero-poster-enveloppe {
+            position: relative;
+            flex-shrink: 0;
+            display: inline-block;
         }
         a.hero-poster,
         .hero-poster-fiche {
@@ -499,7 +691,8 @@ def appliquer_style():
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
         }
         a.hero-poster img {
-            height: clamp(205px, 32vh, 450px);
+            height: clamp(245px, 42.5vh, 510px);
+            max-height: 100%;
             width: auto;
             aspect-ratio: 2 / 3;
             object-fit: cover;
@@ -509,7 +702,7 @@ def appliquer_style():
         a.hero-poster:hover img {
             transform: scale(1.03);
         }
-        .hero-affiche-fiche {
+        .st-key-hero_bandeau_fiche {
             height: auto;
             min-height: clamp(275px, 44.5vh, 520px);
             margin-bottom: 0.55rem;
@@ -525,10 +718,11 @@ def appliquer_style():
         .hero-poster-fiche .affiche-maison {
             display: flex;
         }
-        .hero-infos {
-            flex: 1;
+        .st-key-hero_infos {
+            flex: 1 1 0%;
             min-width: 0;
             max-width: 75ch;
+            gap: 0.35rem;
         }
         .hero-badge {
             display: inline-block;
@@ -544,6 +738,9 @@ def appliquer_style():
             line-height: 1.06;
             color: #FFFFFF;
             margin: 0.2rem 0 0.3rem 0;
+        }
+        .st-key-hero_bandeau .hero-titre {
+            font-size: clamp(1.95rem, 4.6vh, 3.2rem);
         }
         .hero-titre-original {
             color: #CBBFAD;
@@ -584,23 +781,151 @@ def appliquer_style():
             margin: 0 0 0.7rem 0;
             text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
         }
-        a.hero-bouton,
-        a.hero-bouton:hover,
-        a.hero-bouton:visited {
-            display: inline-block;
-            background-color: #FC7138;
-            color: #FFFFFF;
-            padding: clamp(0.42rem, 0.9vh, 0.6rem) clamp(1rem, 1.5vw, 1.35rem);
+        .st-key-hero_infos > [data-testid="stElementContainer"]:first-child p:last-child {
+            margin-bottom: 0;
+        }
+        .st-key-hero_actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            align-content: flex-start;
+            justify-content: flex-start;
+            gap: 0.75rem;
+            margin-top: 1.25rem;
+        }
+        .st-key-hero_actions > [data-testid="stElementContainer"],
+        .st-key-hero_actions > [class*="st-key-btn_bande_annonce_"] {
+            flex: 0 0 auto;
+            width: auto;
+            height: 44px;
+            margin: 0 !important;
+            padding: 0 !important;
+            display: flex;
+            align-items: center;
+        }
+        .st-key-hero_actions [data-testid="stButton"],
+        .st-key-hero_actions [data-testid="stMarkdown"],
+        .st-key-hero_actions [data-testid="stMarkdownContainer"],
+        .st-key-hero_actions .hero-lien-box {
+            width: auto;
+            height: 44px;
+            min-height: 44px;
+            margin: 0 !important;
+            padding: 0 !important;
+            display: flex;
+            align-items: center;
+            line-height: 1;
+        }
+        .st-key-hero_actions p {
+            margin: 0 !important;
+            line-height: 1;
+        }
+        .st-key-hero_actions a.hero-bouton,
+        .st-key-hero_actions a.hero-bouton:visited,
+        .st-key-hero_actions a.hero-bouton-contour,
+        .st-key-hero_actions a.hero-bouton-contour:visited,
+        .st-key-hero_actions a.hero-bouton-youtube,
+        .st-key-hero_actions a.hero-bouton-youtube:visited,
+        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] button {
+            box-sizing: border-box;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            height: 44px;
+            min-height: 44px;
+            margin: 0 !important;
             border-radius: 8px;
-            font-size: clamp(0.88rem, 1.5vh, 0.98rem);
+            font-family: inherit;
+            font-size: 0.94rem;
             font-weight: 600;
+            line-height: 1;
+            white-space: nowrap;
             text-decoration: none;
             cursor: pointer;
-            transition: background-color 0.15s ease, transform 0.15s ease;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
         }
-        a.hero-bouton:hover {
+        .st-key-hero_actions a.hero-bouton,
+        .st-key-hero_actions a.hero-bouton:visited,
+        .st-key-hero_actions a.hero-bouton-contour,
+        .st-key-hero_actions a.hero-bouton-contour:visited,
+        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] button {
+            padding: 0 1.25rem;
+        }
+        .st-key-hero_actions a.hero-bouton,
+        .st-key-hero_actions a.hero-bouton:visited,
+        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] [data-testid="stBaseButton-primary"] {
+            background-color: #FC7138;
+            border: 1.5px solid #FC7138;
+            color: #FFFFFF;
+        }
+        .st-key-hero_actions a.hero-bouton:hover,
+        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] [data-testid="stBaseButton-primary"]:hover {
             background-color: #e45e27;
+            border-color: #ff824f;
+            color: #FFFFFF;
             transform: translateY(-1px);
+        }
+        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] [data-testid="stBaseButton-secondary"],
+        .st-key-hero_actions a.hero-bouton-contour,
+        .st-key-hero_actions a.hero-bouton-contour:visited,
+        .st-key-hero_actions a.hero-bouton-youtube,
+        .st-key-hero_actions a.hero-bouton-youtube:visited {
+            background-color: transparent;
+            border: 1.5px solid #FBF7EE;
+            color: #FBF7EE;
+        }
+        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] [data-testid="stBaseButton-secondary"]:hover,
+        .st-key-hero_actions a.hero-bouton-contour:hover,
+        .st-key-hero_actions a.hero-bouton-youtube:hover {
+            background-color: rgba(251, 247, 238, 0.14);
+            border-color: #FFFFFF;
+            color: #FFFFFF;
+            transform: translateY(-1px);
+        }
+        .st-key-hero_actions a.hero-bouton-youtube {
+            width: 44px;
+            min-width: 44px;
+            padding: 0;
+            flex-shrink: 0;
+        }
+        .st-key-hero_actions a.hero-bouton-youtube > span {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .st-key-hero_actions a.hero-bouton-youtube svg {
+            width: 22px;
+            height: 16px;
+        }
+        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] button p {
+            margin: 0;
+            font-family: inherit;
+            font-size: inherit;
+            font-weight: inherit;
+            line-height: 1;
+            color: inherit;
+        }
+        [class*="st-key-btn_bande_annonce_"] button::before {
+            content: "";
+            display: inline-block;
+            width: 0.95em;
+            height: 0.95em;
+            flex-shrink: 0;
+            background-color: currentColor;
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='6 4 20 12 6 20 6 4'/%3E%3C/svg%3E") center/contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='6 4 20 12 6 20 6 4'/%3E%3C/svg%3E") center/contain no-repeat;
+        }
+        .st-key-btn_bande_annonce_vo button::after {
+            content: "VO";
+            font-size: 0.68em;
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: 0.03em;
+            padding: 0.14rem 0.34rem;
+            border-radius: 4px;
+            border: 1px solid currentColor;
+            opacity: 0.9;
         }
 
         /* Barre des catégories façon streaming (texte souligné à gauche) et pagination ronde à droite */
@@ -694,7 +1019,7 @@ def appliquer_style():
             white-space: nowrap;
         }
 
-        /* Cartes horizontales d'accueil (~38,5 % de la hauteur d'écran, alignées en haut) */
+        /* Cartes horizontales d'accueil (~31,5 % de la hauteur d'écran, alignées en haut) */
         .carte-accueil {
             display: flex;
             align-items: flex-start;
@@ -704,13 +1029,20 @@ def appliquer_style():
             border-radius: 12px;
             padding: clamp(0.45rem, 0.85vh, 0.65rem);
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-            height: clamp(240px, 38.5vh, 520px);
+            height: clamp(205px, 31.5vh, 430px);
             overflow: hidden;
         }
-        a.carte-accueil-affiche {
+        .affiche-enveloppe {
+            position: relative;
             flex: 0 0 auto;
             height: 100%;
             aspect-ratio: 2 / 3;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        a.carte-accueil-affiche {
+            width: 100%;
+            height: 100%;
             display: block;
             overflow: hidden;
             border-radius: 8px;
@@ -877,13 +1209,142 @@ def appliquer_style():
             margin: 0.15rem 0.25rem 0.15rem 0;
         }
 
+        /* Bouton cœur SVG en haut à droite de chaque affiche (sans <div> dans le lien) */
+        a.bouton-coeur,
+        a.bouton-coeur:visited {
+            position: absolute;
+            top: 0.45rem;
+            right: 0.45rem;
+            z-index: 3;
+            width: 32px;
+            height: 32px;
+            border-radius: 999px;
+            background-color: rgba(20, 16, 14, 0.72);
+            border: 1px solid rgba(251, 247, 238, 0.28);
+            backdrop-filter: blur(4px);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            cursor: pointer;
+            transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .hero-poster-enveloppe a.bouton-coeur {
+            top: 0.6rem;
+            right: 0.6rem;
+            width: 36px;
+            height: 36px;
+        }
+        a.bouton-coeur:hover {
+            transform: scale(1.08);
+            background-color: rgba(20, 16, 14, 0.9);
+            border-color: #FC7138;
+        }
+        a.bouton-coeur.est-favori,
+        a.bouton-coeur.est-favori:visited {
+            border-color: rgba(252, 113, 56, 0.75);
+        }
+        a.bouton-coeur > span {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        a.bouton-coeur svg {
+            display: block;
+            width: 17px;
+            height: 17px;
+        }
+        .hero-poster-enveloppe a.bouton-coeur svg {
+            width: 19px;
+            height: 19px;
+        }
+
+        /* Page « Ma liste » : en-tête et état vide */
+        .ma-liste-entete {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin: 0.25rem 0 0.75rem 0;
+        }
+        .ma-liste-entete h2 {
+            margin: 0;
+        }
+        .ma-liste-compteur {
+            color: #CBBFAD;
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin: 0;
+        }
+        .ma-liste-vide {
+            background-color: #2B2420;
+            border: 1px solid #3E342E;
+            border-radius: 14px;
+            padding: clamp(2rem, 5vh, 3.2rem) 1.5rem;
+            margin: 1rem 0 1.5rem 0;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.8rem;
+        }
+        .ma-liste-vide-icone {
+            width: 56px;
+            height: 56px;
+            border-radius: 999px;
+            background-color: rgba(252, 113, 56, 0.14);
+            border: 1px solid rgba(252, 113, 56, 0.4);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .ma-liste-vide-icone svg {
+            width: 28px;
+            height: 28px;
+            stroke: #FC7138;
+        }
+        .ma-liste-vide-titre {
+            font-family: 'PT Sans Narrow', sans-serif;
+            font-size: clamp(1.45rem, 2.8vh, 1.9rem);
+            font-weight: 700;
+            color: #FFFFFF;
+            margin: 0;
+        }
+        .ma-liste-vide-texte {
+            color: #D8CEBE;
+            max-width: 52ch;
+            line-height: 1.45;
+            margin: 0 0 0.4rem 0;
+        }
+        .ma-liste-vide a.hero-bouton,
+        .ma-liste-vide a.hero-bouton:visited {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 44px;
+            padding: 0 1.35rem;
+            border-radius: 8px;
+            background-color: #FC7138;
+            border: 1.5px solid #FC7138;
+            color: #FFFFFF;
+            font-size: 0.94rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background-color 0.15s ease, transform 0.15s ease;
+        }
+        .ma-liste-vide a.hero-bouton:hover {
+            background-color: #e45e27;
+            transform: translateY(-1px);
+        }
+
         /* Sous 1 800 px : les 5 recommandations passent en format vertical pour garder le texte lisible */
         @media (max-width: 1800px) {
             .carte-reco {
                 flex-direction: column;
                 height: clamp(295px, 41vh, 420px);
             }
-            .carte-reco a.carte-accueil-affiche {
+            .carte-reco .affiche-enveloppe {
                 width: 100%;
                 height: clamp(140px, 21vh, 215px);
                 aspect-ratio: auto;
@@ -899,25 +1360,27 @@ def appliquer_style():
             }
         }
         @media (max-width: 1200px) {
-            .carte-accueil {
-                height: clamp(235px, 38vh, 420px);
+            .carte-accueil:not(.carte-reco) {
+                height: clamp(205px, 31.5vh, 380px);
             }
         }
         @media (max-height: 840px) {
-            .hero-affiche {
-                height: clamp(235px, 35.5vh, 315px);
+            .st-key-hero_bandeau {
+                height: clamp(265px, 40vh, 360px);
             }
-            .hero-affiche-fiche {
+            .st-key-hero_bandeau_fiche {
                 height: auto;
                 min-height: clamp(220px, 35vh, 285px);
             }
-            a.hero-poster img,
+            a.hero-poster img {
+                height: clamp(220px, 34.5vh, 310px);
+            }
             .hero-poster-fiche img,
             .hero-poster-fiche .affiche-maison {
                 height: clamp(185px, 30vh, 265px);
             }
             .carte-accueil {
-                height: clamp(225px, 36.5vh, 315px);
+                height: clamp(195px, 30.5vh, 270px);
             }
             .carte-reco {
                 height: clamp(200px, 32vh, 275px);
@@ -927,8 +1390,48 @@ def appliquer_style():
             .carte-reco {
                 height: clamp(275px, 38.5vh, 330px);
             }
-            .carte-reco a.carte-accueil-affiche {
+            .carte-reco .affiche-enveloppe {
                 height: clamp(130px, 18vh, 170px);
+            }
+        }
+        /* Accueil desktop : colonne plein écran (100vh) pour que le bandeau remplisse tout l'espace libre */
+        @media (min-width: 769px) and (min-height: 760px) {
+            .block-container:has(.st-key-hero_bandeau) {
+                box-sizing: border-box;
+                height: 100vh;
+                max-height: 100vh;
+                padding: 0.75rem clamp(0.75rem, 1.5vw, 1.8rem) 0.35rem clamp(0.75rem, 1.5vw, 1.8rem);
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+            .block-container:has(.st-key-hero_bandeau) > [data-testid="stVerticalBlock"] {
+                flex: 1 1 auto;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+            .block-container:has(.st-key-hero_bandeau) > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:has(style) {
+                display: none;
+            }
+            .block-container:has(.st-key-hero_bandeau) > [data-testid="stVerticalBlock"] > * {
+                flex: 0 0 auto;
+            }
+            .block-container:has(.st-key-hero_bandeau) > [data-testid="stVerticalBlock"] > .st-key-hero_bandeau,
+            .block-container:has(.st-key-hero_bandeau) > [data-testid="stVerticalBlock"] > div:has(> .st-key-hero_bandeau) {
+                flex: 1 1 0%;
+                min-height: 300px;
+                display: flex;
+                flex-direction: column;
+            }
+            .block-container:has(.st-key-hero_bandeau) .st-key-hero_bandeau {
+                flex: 1 1 0%;
+                height: 100%;
+                min-height: 300px;
+                margin-bottom: 0.25rem;
+            }
+            .block-container:has(.st-key-hero_bandeau) [data-testid="stElementContainer"]:has(.pied-de-page) {
+                margin-top: 0;
             }
         }
         @media (max-width: 768px) {
@@ -942,11 +1445,16 @@ def appliquer_style():
                 flex: 1 1 100%;
                 width: 100%;
                 min-width: 100%;
+                max-width: 100%;
+                margin-left: 0;
+                margin-right: 0;
             }
+            [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.nav-ma-liste),
             [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard) {
-                flex: 1 1 auto;
+                flex: 0 0 auto;
                 width: auto;
                 min-width: 0;
+                margin-left: 0;
                 justify-content: flex-start;
             }
             [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-on),
@@ -954,6 +1462,7 @@ def appliquer_style():
                 flex: 0 0 auto;
                 width: auto;
                 min-width: 0;
+                margin-left: auto;
                 justify-content: flex-end;
             }
             [data-testid="stHorizontalBlock"]:has(.ancrage-cat) {
@@ -964,12 +1473,16 @@ def appliquer_style():
                 height: auto;
                 min-height: 220px;
             }
-            .hero-affiche {
+            .st-key-hero_bandeau {
                 height: auto;
             }
-            .hero-contenu {
+            .st-key-hero_contenu {
                 flex-direction: column;
                 align-items: flex-start;
+            }
+            .st-key-hero_actions {
+                flex-wrap: wrap;
+                gap: 0.75rem;
             }
         }
         </style>
@@ -1023,6 +1536,18 @@ if FICHIER_EQUIPE.exists():
         how="left",
     )
 
+# Si le fichier des bandes-annonces existe, on le joint au catalogue pour l'affichage uniquement
+if FICHIER_BANDES_ANNONCES.exists():
+    bandes_annonces = charger_bandes_annonces(
+        FICHIER_BANDES_ANNONCES,
+        FICHIER_BANDES_ANNONCES.stat().st_mtime,
+    ).drop_duplicates(subset="id_imdb")
+    data = data.merge(
+        bandes_annonces[["id_imdb", "youtube_id"]],
+        on="id_imdb",
+        how="left",
+    )
+
 # Mémoire du film choisi, recherche, sons et navigation dans les catégories d'accueil
 if "position_choisie" not in st.session_state:
     st.session_state["position_choisie"] = None
@@ -1035,20 +1560,91 @@ if "categorie_accueil" not in st.session_state:
 if "page_categorie" not in st.session_state:
     st.session_state["page_categorie"] = 0
 
-# Lecture du paramètre ?film=... dans l'URL (navigation via les affiches cliquables)
+def analyser_favoris(valeur_url, ids_valides):
+    """Extrait jusqu'à MAX_FAVORIS id_imdb valides et sans doublon depuis ?favoris=."""
+    if not valeur_url:
+        return []
+    vus = set()
+    liste = []
+    for morceau in str(valeur_url).split(","):
+        identifiant = morceau.strip()
+        if identifiant and identifiant in ids_valides and identifiant not in vus:
+            vus.add(identifiant)
+            liste.append(identifiant)
+            if len(liste) >= MAX_FAVORIS:
+                break
+    return liste
+
+
+# Lecture des paramètres ?film=, ?page= et ?favoris= dans l'URL
+ids_catalogue = set(data["id_imdb"].astype(str))
+favoris_actifs = analyser_favoris(st.query_params.get("favoris", ""), ids_catalogue)
+page_url = str(st.query_params.get("page", "")).strip()
+
 film_url = st.query_params.get("film")
 if film_url:
     correspondance_url = data[data["id_imdb"] == str(film_url)]
     if not correspondance_url.empty:
         st.session_state["position_choisie"] = int(correspondance_url.index[0])
+    else:
+        st.session_state["position_choisie"] = None
 else:
     st.session_state["position_choisie"] = None
 
+if st.session_state["position_choisie"] is not None:
+    page_active = "film"
+elif page_url == "ma-liste":
+    page_active = "ma-liste"
+else:
+    page_active = "accueil"
+
+
+def lien_interne(film=None, page=None, favoris=None):
+    """Construit une URL relative interne en conservant le paramètre ?favoris=."""
+    liste_favoris = favoris_actifs if favoris is None else favoris
+    parametres = []
+    if film is not None and str(film).strip() != "":
+        parametres.append(f"film={urllib.parse.quote(str(film).strip())}")
+    elif page is not None and str(page).strip() != "":
+        parametres.append(f"page={urllib.parse.quote(str(page).strip())}")
+    if liste_favoris:
+        valeur_fav = ",".join(urllib.parse.quote(fid) for fid in liste_favoris[:MAX_FAVORIS])
+        parametres.append(f"favoris={valeur_fav}")
+    return "?" + "&".join(parametres) if parametres else "?"
+
+
+def creer_bouton_coeur(id_imdb, film_contexte=None, page_contexte=None):
+    """Construit le lien rond cœur SVG (sans <div> dans <a>) pour ajouter ou retirer un film."""
+    id_str = str(id_imdb)
+    if id_str in favoris_actifs:
+        nouveaux_favoris = [fid for fid in favoris_actifs if fid != id_str]
+        infobulle = "Retirer de ma liste"
+        classe_etat = "bouton-coeur est-favori"
+        icone = SVG_COEUR_PLEIN
+    else:
+        nouveaux_favoris = list(favoris_actifs)
+        if len(nouveaux_favoris) < MAX_FAVORIS:
+            nouveaux_favoris.append(id_str)
+        infobulle = "Ajouter à ma liste"
+        classe_etat = "bouton-coeur"
+        icone = SVG_COEUR_VIDE
+
+    url_coeur = html.escape(
+        lien_interne(film=film_contexte, page=page_contexte, favoris=nouveaux_favoris),
+        quote=True,
+    )
+    return (
+        f'<a class="{classe_etat}" href="{url_coeur}" target="_self" '
+        f'title="{infobulle}" aria-label="{infobulle}">'
+        f"<span>{icone}</span>"
+        "</a>"
+    )
+
 
 def rechercher_films(texte):
-    """Cherche en direct jusqu'à 10 films (à partir de 2 caractères) dans 3 colonnes de titres."""
+    """Cherche en direct jusqu'à 10 films (dès le 1er caractère) dans 3 colonnes de titres."""
     texte = texte.strip()
-    if len(texte) < 2:
+    if not texte:
         return []
 
     correspondance = (
@@ -1056,7 +1652,29 @@ def rechercher_films(texte):
         | data["titre_original"].str.contains(texte, case=False, na=False, regex=False)
         | data["titre_principal"].str.contains(texte, case=False, na=False, regex=False)
     )
-    resultats = data[correspondance].sort_values(by="note_imdb", ascending=False).head(10)
+    filtre = data[correspondance]
+    if filtre.empty:
+        return []
+
+    texte_min = texte.lower()
+    commence_par_texte = (
+        filtre["titre"].str.lower().str.startswith(texte_min, na=False)
+        | filtre["titre_original"].str.lower().str.startswith(texte_min, na=False)
+    )
+    ordre = (
+        pd.DataFrame(
+            {
+                "debut": commence_par_texte,
+                "note_imdb": filtre["note_imdb"],
+                "nb_votes_imdb": filtre["nb_votes_imdb"],
+            },
+            index=filtre.index,
+        )
+        .sort_values(by=["debut", "note_imdb", "nb_votes_imdb"], ascending=[False, False, False])
+        .head(10)
+        .index
+    )
+    resultats = filtre.loc[ordre]
 
     suggestions = []
     for idx, film in resultats.iterrows():
@@ -1074,6 +1692,13 @@ def selectionner_film(position):
     """Enregistre un film choisi (ou efface le choix) et met à jour l'adresse URL."""
     st.session_state["position_choisie"] = position
     st.session_state["compteur_recherche"] += 1
+
+    if "page" in st.query_params:
+        del st.query_params["page"]
+    if favoris_actifs:
+        st.query_params["favoris"] = ",".join(favoris_actifs)
+    elif "favoris" in st.query_params:
+        del st.query_params["favoris"]
 
     if position is None:
         if "film" in st.query_params:
@@ -1093,11 +1718,46 @@ def tirer_film_affiche(catalogue):
     return int(random.choice(top_50.index.tolist()))
 
 
-def afficher_hero_affiche(film, mode_fiche=False):
+def lien_bande_annonce(film):
+    """Construit le lien YouTube de recherche de bande-annonce VF pour un film.
+
+    Fonction dédiée pour pouvoir remplacer plus tard la recherche YouTube
+    par un lien direct vers la vidéo intégrée dès qu'elle sera connue.
+    """
+    titre = "" if pd.isna(film.get("titre")) else str(film.get("titre")).strip()
+    annee = str(int(film["annee"])) if pd.notna(film.get("annee")) else ""
+    requete = " ".join(morceau for morceau in [titre, annee, "bande annonce VF"] if morceau)
+    return f"https://www.youtube.com/results?search_query={urllib.parse.quote_plus(requete)}"
+
+
+def ouvrir_dialogue_bande_annonce(titre, youtube_id, url_vf):
+    """Ouvre une fenêtre modale avec la bande-annonce YouTube intégrée et un lien VF."""
+
+    @st.dialog(titre, width="large")
+    def afficher_contenu():
+        url_youtube = f"https://www.youtube.com/watch?v={urllib.parse.quote(youtube_id)}"
+        st.video(url_youtube)
+        st.markdown(
+            f'<a class="hero-lien-discret" href="{html.escape(url_vf, quote=True)}" '
+            'target="_blank" rel="noopener">'
+            f"<span>Voir la version française sur YouTube</span>{SVG_FLECHE_EXTERNE}"
+            "</a>",
+            unsafe_allow_html=True,
+        )
+
+    afficher_contenu()
+
+
+def afficher_hero_affiche(film, mode_fiche=False, film_contexte=None, page_contexte=None):
     """Affiche le grand bandeau sombre à fond flouté (accueil « À l'affiche » ou fiche du film choisi)."""
     affiche_valide = pd.notna(film["affiche"]) and str(film["affiche"]).strip() != ""
     url_image = html.escape(f"{URL_BASE_AFFICHE}{film['affiche']}") if affiche_valide else ""
-    lien = f"?film={urllib.parse.quote(str(film['id_imdb']))}"
+    lien = html.escape(lien_interne(film=film["id_imdb"]), quote=True)
+    bouton_coeur = creer_bouton_coeur(
+        film["id_imdb"],
+        film_contexte=(str(film["id_imdb"]) if mode_fiche else film_contexte),
+        page_contexte=page_contexte,
+    )
     titre_html = html.escape(str(film["titre"]))
     etoiles = formater_etoiles(film["note_imdb"])
     annee_texte = f"{int(film['annee'])} · " if pd.notna(film["annee"]) else ""
@@ -1111,83 +1771,141 @@ def afficher_hero_affiche(film, mode_fiche=False):
         lignes_equipe.append(f"<strong>Avec</strong> {html.escape(acteurs)}")
 
     resume_texte, est_anglais = obtenir_resume(film)
-    classe_bandeau = "hero-affiche hero-affiche-fiche" if mode_fiche else "hero-affiche"
-    lignes_hero = [f'<div class="{classe_bandeau}">']
-    if affiche_valide:
-        lignes_hero.append(
+    youtube_id = (
+        str(film.get("youtube_id")).strip() if pd.notna(film.get("youtube_id")) else ""
+    )
+
+    cle_bandeau = "hero_bandeau_fiche" if mode_fiche else "hero_bandeau"
+    with st.container(key=cle_bandeau):
+        fond_html = (
             f'<div class="hero-fond" style="background-image: url({url_image});"></div>'
-        )
-    lignes_hero.extend(['<div class="hero-voile"></div>', '<div class="hero-contenu">'])
-
-    if mode_fiche:
-        poster_interne = (
-            f'<img src="{url_image}" alt="Affiche du film">'
             if affiche_valide
-            else creer_affiche_maison(film["titre"], film["annee"])
-        )
-        lignes_hero.append(f'<div class="hero-poster-fiche">{poster_interne}</div>')
-    else:
-        lignes_hero.append(
-            f'<a class="hero-poster" href="{lien}" target="_self">'
-            f'<img src="{url_image}" alt="Affiche du film">'
-            "</a>"
-        )
-
-    lignes_hero.append('<div class="hero-infos">')
-    if not mode_fiche:
-        lignes_hero.append('<span class="hero-badge">À L\'AFFICHE</span>')
-
-    lignes_hero.append(f'<div class="hero-titre">{titre_html}</div>')
-
-    if mode_fiche:
-        titre_original = film.get("titre_original")
-        if pd.notna(titre_original):
-            norm_original = " ".join(str(titre_original).split()).lower()
-            norm_titre = " ".join(str(film["titre"]).split()).lower()
-            if norm_original and norm_original != norm_titre:
-                lignes_hero.append(
-                    f'<div class="hero-titre-original">Titre original : {html.escape(str(titre_original).strip())}</div>'
-                )
-
-        duree_formatee = formater_duree(film["duree_min"])
-        meta_fiche_html = (
-            f"{html.escape(annee_texte)}{html.escape(duree_formatee)}"
-            f" · {etoiles} {film['note_imdb']} / 10"
-        )
-        lignes_hero.append(f'<p class="hero-meta">{meta_fiche_html}</p>')
-
-        pastilles = generer_pastilles_html(film["genres"])
-        if pastilles:
-            lignes_hero.append(f'<div class="hero-genres">{pastilles}</div>')
-
-        if lignes_equipe:
-            lignes_hero.append(f'<p class="hero-equipe">{"<br>".join(lignes_equipe)}</p>')
-
-        prefixe_langue = (
-            '<span class="hero-resume-langue">Résumé (en anglais) : </span>'
-            if est_anglais
             else ""
         )
-        lignes_hero.append(
-            f'<p class="hero-resume">{prefixe_langue}{html.escape(resume_texte)}</p>'
-        )
-    else:
-        genres_fr = traduire_genres(film["genres"])
-        meta_html = (
-            f"{html.escape(annee_texte)}{etoiles} {film['note_imdb']} · {html.escape(genres_fr)}"
-        )
-        lignes_hero.append(f'<p class="hero-meta">{meta_html}</p>')
-        lignes_hero.append(f'<p class="hero-resume">{html.escape(resume_texte)}</p>')
-        if lignes_equipe:
-            lignes_hero.append(f'<p class="hero-equipe">{"<br>".join(lignes_equipe)}</p>')
-        lignes_hero.append(
-            f'<a class="hero-bouton" href="{lien}" target="_self">'
-            "<span>Voir les films similaires</span>"
-            "</a>"
-        )
+        st.markdown(f'{fond_html}<div class="hero-voile"></div>', unsafe_allow_html=True)
 
-    lignes_hero.extend(["</div>", "</div>", "</div>"])
-    st.markdown("\n".join(lignes_hero), unsafe_allow_html=True)
+        with st.container(horizontal=True, vertical_alignment="center", key="hero_contenu"):
+            if mode_fiche:
+                poster_interne = (
+                    f'<img src="{url_image}" alt="Affiche du film">'
+                    if affiche_valide
+                    else creer_affiche_maison(film["titre"], film["annee"])
+                )
+                st.markdown(
+                    '<div class="hero-poster-enveloppe">'
+                    f'<div class="hero-poster-fiche">{poster_interne}</div>'
+                    f"{bouton_coeur}"
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.markdown(
+                    '<div class="hero-poster-enveloppe">'
+                    f'<a class="hero-poster" href="{lien}" target="_self">'
+                    f'<img src="{url_image}" alt="Affiche du film">'
+                    "</a>"
+                    f"{bouton_coeur}"
+                    "</div>",
+                    unsafe_allow_html=True,
+                )
+
+            with st.container(key="hero_infos"):
+                lignes_infos = []
+                if not mode_fiche:
+                    lignes_infos.append('<span class="hero-badge">À L\'AFFICHE</span>')
+
+                lignes_infos.append(f'<div class="hero-titre">{titre_html}</div>')
+
+                if mode_fiche:
+                    titre_original = film.get("titre_original")
+                    if pd.notna(titre_original):
+                        norm_original = " ".join(str(titre_original).split()).lower()
+                        norm_titre = " ".join(str(film["titre"]).split()).lower()
+                        if norm_original and norm_original != norm_titre:
+                            lignes_infos.append(
+                                f'<div class="hero-titre-original">Titre original : {html.escape(str(titre_original).strip())}</div>'
+                            )
+
+                    duree_formatee = formater_duree(film["duree_min"])
+                    meta_fiche_html = (
+                        f"{html.escape(annee_texte)}{html.escape(duree_formatee)}"
+                        f" · {etoiles} {film['note_imdb']} / 10"
+                    )
+                    lignes_infos.append(f'<p class="hero-meta">{meta_fiche_html}</p>')
+
+                    pastilles = generer_pastilles_html(film["genres"])
+                    if pastilles:
+                        lignes_infos.append(f'<div class="hero-genres">{pastilles}</div>')
+
+                    if lignes_equipe:
+                        lignes_infos.append(f'<p class="hero-equipe">{"<br>".join(lignes_equipe)}</p>')
+
+                    prefixe_langue = (
+                        '<span class="hero-resume-langue">Résumé (en anglais) : </span>'
+                        if est_anglais
+                        else ""
+                    )
+                    lignes_infos.append(
+                        f'<p class="hero-resume">{prefixe_langue}{html.escape(resume_texte)}</p>'
+                    )
+                else:
+                    genres_fr = traduire_genres(film["genres"])
+                    meta_html = (
+                        f"{html.escape(annee_texte)}{etoiles} {film['note_imdb']} · {html.escape(genres_fr)}"
+                    )
+                    lignes_infos.append(f'<p class="hero-meta">{meta_html}</p>')
+                    lignes_infos.append(f'<p class="hero-resume">{html.escape(resume_texte)}</p>')
+                    if lignes_equipe:
+                        lignes_infos.append(f'<p class="hero-equipe">{"<br>".join(lignes_equipe)}</p>')
+
+                st.markdown("\n".join(lignes_infos), unsafe_allow_html=True)
+
+                url_vf = lien_bande_annonce(film)
+                url_vf_html = html.escape(url_vf, quote=True)
+
+                with st.container(
+                    horizontal=True,
+                    vertical_alignment="center",
+                    gap="small",
+                    key="hero_actions",
+                ):
+                    if not mode_fiche:
+                        st.markdown(
+                            f'<div class="hero-lien-box">'
+                            f'<a class="hero-bouton" href="{lien}" target="_self">'
+                            "<span>Voir les films similaires</span>"
+                            "</a></div>",
+                            unsafe_allow_html=True,
+                        )
+
+                    if youtube_id:
+                        cle_bouton = (
+                            "btn_bande_annonce_fr"
+                            if film.get("langue_originale") == "fr"
+                            else "btn_bande_annonce_vo"
+                        )
+                        type_bouton = "primary" if mode_fiche else "secondary"
+                        if st.button("Bande-annonce", key=cle_bouton, type=type_bouton):
+                            ouvrir_dialogue_bande_annonce(str(film["titre"]), youtube_id, url_vf)
+                        st.markdown(
+                            '<div class="hero-lien-box">'
+                            f'<a class="hero-bouton-youtube" href="{url_vf_html}" '
+                            'target="_blank" rel="noopener" '
+                            'title="Version française sur YouTube" '
+                            'aria-label="Version française sur YouTube">'
+                            f"<span>{SVG_YOUTUBE}</span>"
+                            "</a></div>",
+                            unsafe_allow_html=True,
+                        )
+                    else:
+                        st.markdown(
+                            '<div class="hero-lien-box">'
+                            f'<a class="hero-bouton-contour" href="{url_vf_html}" '
+                            'target="_blank" rel="noopener">'
+                            f"{SVG_YOUTUBE}<span>Bande-annonce</span>{SVG_FLECHE_EXTERNE}"
+                            "</a></div>",
+                            unsafe_allow_html=True,
+                        )
 
 
 def obtenir_films_categorie(sous_ensemble, id_exclu=None, limite=20):
@@ -1206,7 +1924,7 @@ def obtenir_films_categorie(sous_ensemble, id_exclu=None, limite=20):
     )
 
 
-def afficher_grille_films(films, mode_reco=False):
+def afficher_grille_films(films, mode_reco=False, film_contexte=None, page_contexte=None):
     """Affiche une ligne de cartes horizontales (4 sur l'accueil, 5 pour les recommandations)."""
     if films.empty:
         return
@@ -1217,7 +1935,12 @@ def afficher_grille_films(films, mode_reco=False):
 
     for col, (_, film) in zip(colonnes, films.iterrows()):
         with col:
-            lien = f"?film={urllib.parse.quote(str(film['id_imdb']))}"
+            lien = html.escape(lien_interne(film=film["id_imdb"]), quote=True)
+            bouton_coeur = creer_bouton_coeur(
+                film["id_imdb"],
+                film_contexte=film_contexte,
+                page_contexte=page_contexte,
+            )
             affiche_valide = pd.notna(film["affiche"]) and str(film["affiche"]).strip() != ""
             if affiche_valide:
                 url_image = html.escape(f"{URL_BASE_AFFICHE}{film['affiche']}")
@@ -1232,9 +1955,12 @@ def afficher_grille_films(films, mode_reco=False):
 
             lignes_carte = [
                 f'<div class="{classe_carte}">',
+                '<div class="affiche-enveloppe">',
                 f'<a class="carte-accueil-affiche" href="{lien}" target="_self">'
                 f"{poster_html}"
                 "</a>",
+                bouton_coeur,
+                "</div>",
                 '<div class="carte-accueil-infos">',
                 f'<a class="carte-accueil-titre" href="{lien}" target="_self">'
                 f"<span>{titre_html}</span>"
@@ -1311,12 +2037,16 @@ def injecter_sons(sons_actifs):
             let dernierElementSurvol = null;
 
             const SELECTEUR_SURVOL = [
+                "a.bouton-coeur",
+                "a.nav-ma-liste",
                 ".carte-accueil",
                 "a.hero-poster",
                 "a.lien-affiche"
             ].join(", ");
 
             const SELECTEUR_CLIC = [
+                "a.bouton-coeur",
+                "a.nav-ma-liste",
                 ".carte-accueil",
                 "a.carte-accueil-affiche",
                 "a.carte-accueil-titre",
@@ -1544,16 +2274,18 @@ def injecter_sons(sons_actifs):
 
 
 # 1. Barre de navigation sombre commune à toutes les pages
-col_logo, col_recherche, col_hasard, col_son = st.columns(
-    [2.1, 4.5, 1.4, 0.45],
+col_logo, col_recherche, col_ma_liste, col_hasard, col_son = st.columns(
+    [2.05, 3.85, 1.25, 1.4, 0.45],
     vertical_alignment="center",
 )
 
 with col_logo:
+    url_logo = html.escape(lien_interne(), quote=True)
     st.markdown(
-        f'<a class="nav-logo" href="?" target="_self">'
+        '<div class="nav-logo-wrap">'
+        f'<a class="nav-logo" href="{url_logo}" target="_self">'
         f'<span class="nav-logo-contenu">{SVG_ORANGE}<span>{html.escape(NOM_CINEMA)}</span></span>'
-        "</a>",
+        "</a></div>",
         unsafe_allow_html=True,
     )
 
@@ -1561,11 +2293,30 @@ with col_recherche:
     resultat_recherche = st_searchbox(
         rechercher_films,
         placeholder="Tapez le titre d'un film que vous avez aimé…",
+        style_overrides={
+            "searchbox": {
+                "control": {"minHeight": "40px", "height": "40px"},
+                "optionEmpty": "hidden",
+                "menuList": {"padding": 0, "maxHeight": "280px"},
+            }
+        },
         key=f"recherche_film_{st.session_state['compteur_recherche']}",
     )
     if resultat_recherche is not None:
         selectionner_film(int(resultat_recherche))
         st.rerun()
+
+with col_ma_liste:
+    url_ma_liste = html.escape(lien_interne(page="ma-liste"), quote=True)
+    classe_nav_liste = "nav-ma-liste actif" if page_active == "ma-liste" else "nav-ma-liste"
+    icone_nav_liste = SVG_COEUR_PLEIN if favoris_actifs else SVG_COEUR_VIDE
+    st.markdown(
+        '<div class="nav-ma-liste-wrap">'
+        f'<a class="{classe_nav_liste}" href="{url_ma_liste}" target="_self">'
+        f"{icone_nav_liste}<span>Ma liste ({len(favoris_actifs)})</span>"
+        "</a></div>",
+        unsafe_allow_html=True,
+    )
 
 with col_hasard:
     st.markdown('<span class="ancrage-hasard"></span>', unsafe_allow_html=True)
@@ -1582,8 +2333,44 @@ with col_son:
         st.session_state["sons_actifs"] = not st.session_state["sons_actifs"]
         st.rerun()
 
+# Page « Ma liste » (?page=ma-liste)
+if page_active == "ma-liste":
+    nb_favoris = len(favoris_actifs)
+    libelle_compteur = (
+        f"{nb_favoris} film enregistré" if nb_favoris <= 1 else f"{nb_favoris} films enregistrés"
+    )
+    st.markdown(
+        '<div class="ma-liste-entete">'
+        "<h2>Ma liste</h2>"
+        f'<p class="ma-liste-compteur">{libelle_compteur}</p>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    if not favoris_actifs:
+        url_accueil = html.escape(lien_interne(), quote=True)
+        st.markdown(
+            '<div class="ma-liste-vide">'
+            f'<div class="ma-liste-vide-icone">{SVG_COEUR_PLEIN}</div>'
+            '<p class="ma-liste-vide-titre">Votre liste est encore vide</p>'
+            '<p class="ma-liste-vide-texte">'
+            "Cliquez sur le cœur en haut à droite d'une affiche pour retrouver ici vos comédies préférées."
+            "</p>"
+            f'<a class="hero-bouton" href="{url_accueil}" target="_self">'
+            "<span>Découvrir des films</span>"
+            "</a>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        films_par_id = data.drop_duplicates(subset="id_imdb").set_index("id_imdb")
+        films_favoris = films_par_id.loc[favoris_actifs].reset_index()
+        for debut in range(0, len(films_favoris), 4):
+            afficher_grille_films(
+                films_favoris.iloc[debut : debut + 4],
+                page_contexte="ma-liste",
+            )
 # Page d'accueil façon streaming lorsqu'aucun film n'est sélectionné
-if st.session_state["position_choisie"] is None:
+elif page_active == "accueil":
     if "film_affiche" not in st.session_state:
         st.session_state["film_affiche"] = tirer_film_affiche(data)
 
@@ -1659,7 +2446,11 @@ else:
     # 5 recommandations en dessous sur une ligne avec le même modèle de carte que l'accueil
     st.subheader(f"Vous avez aimé {film_choisi['titre']} ? Vous allez adorer…")
     st.caption("Cliquez sur une affiche pour explorer ce film")
-    afficher_grille_films(recommandations, mode_reco=True)
+    afficher_grille_films(
+        recommandations,
+        mode_reco=True,
+        film_contexte=str(film_choisi["id_imdb"]),
+    )
 
 # Pied de page discret tout en bas à droite
 st.markdown(
