@@ -66,8 +66,12 @@ def charger_donnees():
 
 
 @st.cache_data
-def charger_resumes_fr(chemin):
-    """Charge les résumés traduits en français depuis app/resumes_fr.csv."""
+def charger_resumes_fr(chemin, date_modification):
+    """Charge les résumés traduits en français depuis app/resumes_fr.csv.
+
+    Le paramètre `date_modification` sert uniquement de clé de cache pour que
+    Streamlit recharge automatiquement le fichier dès qu'il est modifié sur disque.
+    """
     return pd.read_csv(
         chemin,
         dtype={"id_imdb": str, "resume_fr": str},
@@ -76,8 +80,12 @@ def charger_resumes_fr(chemin):
 
 
 @st.cache_data
-def charger_equipe(chemin):
-    """Charge le réalisateur, les acteurs et les scénaristes depuis app/equipe_films.csv."""
+def charger_equipe(chemin, date_modification):
+    """Charge le réalisateur, les acteurs et les scénaristes depuis app/equipe_films.csv.
+
+    Le paramètre `date_modification` sert uniquement de clé de cache pour que
+    Streamlit recharge automatiquement le fichier dès qu'il est modifié sur disque.
+    """
     return pd.read_csv(
         chemin,
         dtype={"id_imdb": str, "realisateur": str, "acteurs": str, "scenaristes": str},
@@ -1053,13 +1061,21 @@ data = charger_donnees()
 X, neighbors = entrainer_modele(data)
 
 # Si les résumés traduits existent, on les joint au catalogue pour l'affichage uniquement
+# (la date de modification force Streamlit à relire le fichier s'il a été mis à jour)
 if FICHIER_RESUMES_FR.exists():
-    resumes_fr = charger_resumes_fr(FICHIER_RESUMES_FR).drop_duplicates(subset="id_imdb")
+    resumes_fr = charger_resumes_fr(
+        FICHIER_RESUMES_FR,
+        FICHIER_RESUMES_FR.stat().st_mtime,
+    ).drop_duplicates(subset="id_imdb")
     data = data.merge(resumes_fr[["id_imdb", "resume_fr"]], on="id_imdb", how="left")
 
 # Si le fichier d'équipe existe, on le joint au catalogue pour l'affichage uniquement
+# (la date de modification force Streamlit à relire le fichier s'il a été mis à jour)
 if FICHIER_EQUIPE.exists():
-    equipe = charger_equipe(FICHIER_EQUIPE).drop_duplicates(subset="id_imdb")
+    equipe = charger_equipe(
+        FICHIER_EQUIPE,
+        FICHIER_EQUIPE.stat().st_mtime,
+    ).drop_duplicates(subset="id_imdb")
     data = data.merge(
         equipe[["id_imdb", "realisateur", "acteurs", "scenaristes"]],
         on="id_imdb",
