@@ -4,6 +4,7 @@ import json
 import math
 import random
 import time
+import unicodedata
 import urllib.parse
 from pathlib import Path
 
@@ -30,9 +31,9 @@ SVG_ORANGE = (
     '<circle cx="75.5" cy="42.5" r="1.4" fill="#C8592C" opacity="0.6"/>'
     '<circle cx="69" cy="77" r="1.6" fill="#C8592C" opacity="0.6"/>'
     '<circle cx="61" cy="86" r="1.3" fill="#C8592C" opacity="0.6"/>'
-    '<ellipse cx="37.5" cy="51.5" rx="4.2" ry="5.6" fill="#5C4D3C"/>'
+    '<ellipse class="orange-oeil-ouvert" cx="37.5" cy="51.5" rx="4.2" ry="5.6" fill="#5C4D3C"/>'
     '<path d="M55.5 53 Q63 42.5 70.5 52.5" fill="none" stroke="#5C4D3C" stroke-width="4.6" stroke-linecap="round"/>'
-    '<path d="M31 67.5 Q50.5 83.5 70 66.5" fill="none" stroke="#5C4D3C" stroke-width="5" stroke-linecap="round"/>'
+    '<path class="orange-sourire" d="M31 67.5 Q50.5 83.5 70 66.5" fill="none" stroke="#5C4D3C" stroke-width="5" stroke-linecap="round"/>'
     "</svg>"
 )
 ICONE_ONGLET = (
@@ -69,12 +70,34 @@ SVG_COEUR_PLEIN = (
     f'<path d="{CHEMIN_COEUR_SVG}"/>'
     "</svg>"
 )
+SVG_CATALOGUE = (
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" '
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<rect x="3" y="3" width="7" height="7" rx="1.5"/>'
+    '<rect x="14" y="3" width="7" height="7" rx="1.5"/>'
+    '<rect x="3" y="14" width="7" height="7" rx="1.5"/>'
+    '<rect x="14" y="14" width="7" height="7" rx="1.5"/>'
+    "</svg>"
+)
 MAX_FAVORIS = 50
+FILMS_PAR_LOT_CATALOGUE = 48
+ORIGINES_CATALOGUE = {"tous": "Tous", "fr": "Français", "intl": "Internationaux"}
+EPOQUES_CATALOGUE = (
+    ("60s", 1960, 1969),
+    ("70s", 1970, 1979),
+    ("80s", 1980, 1989),
+    ("90s", 1990, 1999),
+    ("2000s", 2000, 2009),
+    ("2010s", 2010, 2019),
+    ("2020s", 2020, 2029),
+)
+TRIS_CATALOGUE = {"pop": "Popularité", "note": "Note", "annee": "Année"}
 # Durée pendant laquelle le même film « À l'affiche » reste affiché à l'accueil (en secondes)
 DUREE_A_L_AFFICHE_SECONDES = 120
 # Mode Noël secret : True = activable par 3 clics rapides dans la zone secrète (éteint par défaut) ;
 # False = aucun élément ni script de Noël n'est injecté (site strictement identique à la version sans Noël)
 MODE_NOEL_DISPONIBLE = True
+CATEGORIE_ACCUEIL_DEFAUT = "fr"
 CATEGORIES_ACCUEIL_VALIDES = (
     {"noel", "incontournables", "fr", "famille"}
     if MODE_NOEL_DISPONIBLE
@@ -459,15 +482,23 @@ def formater_etoiles(note_imdb):
     )
 
 
-def generer_pastilles_html(genres_texte):
-    """Retourne les genres traduits sous forme de pastilles HTML <span>."""
+def _extraire_genres_fr(genres_texte, limite=None):
+    """Retourne la liste des genres traduits en français (éventuellement tronquée à `limite`)."""
     genres_fr = traduire_genres(genres_texte)
     if not genres_fr:
+        return []
+    genres = [genre for genre in genres_fr.split(" · ") if genre]
+    return genres[:limite] if limite is not None else genres
+
+
+def generer_pastilles_html(genres_texte, limite=None):
+    """Retourne les genres traduits sous forme de pastilles HTML <span>."""
+    genres = _extraire_genres_fr(genres_texte, limite=limite)
+    if not genres:
         return ""
     return "".join(
         f'<span class="pastille-genre">{html.escape(genre)}</span>'
-        for genre in genres_fr.split(" · ")
-        if genre
+        for genre in genres
     )
 
 
@@ -589,6 +620,18 @@ def appliquer_style():
             z-index: 50;
             overflow: visible !important;
         }
+        [data-testid="stMainBlockContainer"]:has(.catalogue-entete) > [data-testid="stVerticalBlock"] > :has(.nav-logo) {
+            position: sticky;
+            top: 0;
+            z-index: 90;
+            padding-top: 0.35rem;
+            background-color: #1E1916;
+            overflow: visible !important;
+        }
+        [data-testid="stMainBlockContainer"]:has(.catalogue-entete) [data-testid="stHorizontalBlock"]:has(.nav-logo) {
+            background-color: #14100E;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+        }
         [data-testid="stHorizontalBlock"]:has(.nav-logo) {
             position: relative;
             z-index: 50;
@@ -698,6 +741,7 @@ def appliquer_style():
         [data-testid="stElementContainer"]:has(.ancrage-hasard) {
             display: none;
         }
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.nav-catalogue),
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.nav-ma-liste),
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard),
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-on),
@@ -708,15 +752,21 @@ def appliquer_style():
             align-items: center;
             justify-content: flex-end;
         }
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.nav-catalogue) [data-testid="stVerticalBlock"],
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.nav-ma-liste) [data-testid="stVerticalBlock"],
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard) [data-testid="stVerticalBlock"],
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-on) [data-testid="stVerticalBlock"],
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-off) [data-testid="stVerticalBlock"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.nav-catalogue) [data-testid="stElementContainer"],
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.nav-ma-liste) [data-testid="stElementContainer"],
         [data-testid="stHorizontalBlock"]:has(.nav-logo) [data-testid="stElementContainer"]:has(button),
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard) [data-testid="stButton"],
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-on) [data-testid="stButton"],
         [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-off) [data-testid="stButton"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) [data-testid="stElementContainer"]:has(.nav-catalogue),
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) [data-testid="stElementContainer"]:has(.nav-catalogue) [data-testid="stMarkdown"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) [data-testid="stElementContainer"]:has(.nav-catalogue) [data-testid="stMarkdownContainer"],
+        [data-testid="stHorizontalBlock"]:has(.nav-logo) .nav-catalogue-wrap,
         [data-testid="stHorizontalBlock"]:has(.nav-logo) [data-testid="stElementContainer"]:has(.nav-ma-liste),
         [data-testid="stHorizontalBlock"]:has(.nav-logo) [data-testid="stElementContainer"]:has(.nav-ma-liste) [data-testid="stMarkdown"],
         [data-testid="stHorizontalBlock"]:has(.nav-logo) [data-testid="stElementContainer"]:has(.nav-ma-liste) [data-testid="stMarkdownContainer"],
@@ -730,6 +780,8 @@ def appliquer_style():
             align-items: center;
             gap: 0;
         }
+        a.nav-catalogue,
+        a.nav-catalogue:visited,
         a.nav-ma-liste,
         a.nav-ma-liste:visited {
             box-sizing: border-box;
@@ -752,6 +804,9 @@ def appliquer_style():
             white-space: nowrap;
             transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
         }
+        a.nav-catalogue:hover,
+        a.nav-catalogue.actif,
+        a.nav-catalogue.actif:visited,
         a.nav-ma-liste:hover,
         a.nav-ma-liste.actif,
         a.nav-ma-liste.actif:visited {
@@ -759,6 +814,7 @@ def appliquer_style():
             border-color: #FC7138;
             color: #FC7138;
         }
+        a.nav-catalogue svg,
         a.nav-ma-liste svg {
             display: block;
             width: 15px;
@@ -866,7 +922,7 @@ def appliquer_style():
         }
         .hero-fond {
             position: absolute;
-            inset: 0;
+            inset: -18px;
             background-size: cover;
             background-position: center;
             background-repeat: no-repeat;
@@ -893,6 +949,155 @@ def appliquer_style():
             );
             z-index: 1;
         }
+        @keyframes zesteKenBurnsFond {
+            0% {
+                transform: translate3d(0%, 0%, 0) scale(1);
+            }
+            100% {
+                transform: translate3d(-1.6%, -1.1%, 0) scale(1.08);
+            }
+        }
+        @keyframes zesteProjecteurRespiration {
+            0% {
+                opacity: 0.14;
+            }
+            18% {
+                opacity: 0.165;
+            }
+            23% {
+                opacity: 0.152;
+            }
+            42% {
+                opacity: 0.19;
+            }
+            50% {
+                opacity: 0.20;
+            }
+            57% {
+                opacity: 0.186;
+            }
+            74% {
+                opacity: 0.195;
+            }
+            82% {
+                opacity: 0.168;
+            }
+            100% {
+                opacity: 0.14;
+            }
+        }
+        @keyframes zesteClinOeilOrange {
+            0%, 96.4%, 100% {
+                transform: scaleY(1);
+            }
+            97.2%, 98.45% {
+                transform: scaleY(0.14);
+            }
+        }
+        @keyframes zesteSourireOrange {
+            0%, 96.4%, 100% {
+                transform: scale(1, 1);
+            }
+            97.2%, 98.45% {
+                transform: scale(1.09, 1.04);
+            }
+        }
+        .hero-projecteur {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        .hero-projecteur-faisceau {
+            position: absolute;
+            top: -50px;
+            left: -40px;
+            right: -40px;
+            bottom: -40px;
+            pointer-events: none;
+            background: conic-gradient(
+                from 223deg at 83% 44px,
+                rgba(255, 217, 160, 0) 0deg,
+                rgba(255, 217, 160, 0.25) 4deg,
+                rgba(255, 217, 160, 0.72) 8.5deg,
+                #FFD9A0 11deg,
+                rgba(255, 217, 160, 0.72) 13.5deg,
+                rgba(255, 217, 160, 0.25) 18deg,
+                rgba(255, 217, 160, 0) 22deg,
+                rgba(255, 217, 160, 0) 360deg
+            );
+            -webkit-mask-image: radial-gradient(
+                ellipse 82% 88% at 83% 46px,
+                #000 0%,
+                rgba(0, 0, 0, 0.78) 28%,
+                rgba(0, 0, 0, 0.34) 62%,
+                transparent 95%
+            );
+            mask-image: radial-gradient(
+                ellipse 82% 88% at 83% 46px,
+                #000 0%,
+                rgba(0, 0, 0, 0.78) 28%,
+                rgba(0, 0, 0, 0.34) 62%,
+                transparent 95%
+            );
+            filter: blur(40px);
+            mix-blend-mode: screen;
+            opacity: 0.18;
+            animation: zesteProjecteurRespiration 9s ease-in-out infinite;
+        }
+        .hero-projecteur-halo {
+            position: absolute;
+            top: -54px;
+            right: 4%;
+            width: 240px;
+            height: 120px;
+            border-radius: 50%;
+            pointer-events: none;
+            background: radial-gradient(
+                circle,
+                rgba(255, 217, 160, 0.26) 0%,
+                rgba(255, 217, 160, 0.08) 45%,
+                rgba(255, 217, 160, 0) 75%
+            );
+            filter: blur(20px);
+            mix-blend-mode: screen;
+        }
+        .hero-poussiere-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            pointer-events: none;
+        }
+        html:not(.zeste-noel-actif) .hero-fond {
+            will-change: transform;
+            animation: zesteKenBurnsFond 25s ease-in-out infinite alternate;
+        }
+        html:not(.zeste-noel-actif) a.nav-logo .icone-orange:not(.icone-orange-noel) .orange-oeil-ouvert {
+            transform-box: view-box;
+            transform-origin: 37.5px 51.5px;
+            animation: zesteClinOeilOrange 20s ease-in-out infinite;
+        }
+        html:not(.zeste-noel-actif) a.nav-logo .icone-orange:not(.icone-orange-noel) .orange-sourire {
+            transform-box: view-box;
+            transform-origin: 50.5px 72px;
+            animation: zesteSourireOrange 20s ease-in-out infinite;
+        }
+        html.zeste-noel-actif .hero-projecteur {
+            display: none !important;
+        }
+        html.zeste-video-ouverte .hero-fond,
+        html.zeste-video-ouverte .hero-projecteur-faisceau,
+        html.zeste-video-ouverte a.nav-logo .icone-orange .orange-oeil-ouvert,
+        html.zeste-video-ouverte a.nav-logo .icone-orange .orange-sourire,
+        html.zeste-onglet-cache .hero-fond,
+        html.zeste-onglet-cache .hero-projecteur-faisceau,
+        html.zeste-onglet-cache a.nav-logo .icone-orange .orange-oeil-ouvert,
+        html.zeste-onglet-cache a.nav-logo .icone-orange .orange-sourire {
+            animation-play-state: paused !important;
+        }
         .st-key-hero_contenu {
             position: relative;
             z-index: 2;
@@ -911,20 +1116,33 @@ def appliquer_style():
         }
         a.hero-poster,
         .hero-poster-fiche {
+            position: relative;
             flex-shrink: 0;
             display: block;
             border-radius: 10px;
             overflow: hidden;
+            background-color: #2B2420;
+            aspect-ratio: 2 / 3;
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
         }
-        a.hero-poster img {
+        a.hero-poster {
             height: clamp(245px, 42.5vh, 510px);
-            max-height: 100%;
-            width: auto;
-            aspect-ratio: 2 / 3;
+            width: calc(clamp(245px, 42.5vh, 510px) * 2 / 3);
+            max-width: 100%;
+        }
+        a.hero-poster img,
+        a.hero-poster .affiche-maison {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
             object-fit: cover;
             display: block;
-            transition: transform 0.2s ease;
+            transition: opacity 0.25s ease, transform 0.2s ease;
+        }
+        a.hero-poster .affiche-maison {
+            display: flex;
+            border-radius: 0;
         }
         a.hero-poster:hover img {
             transform: scale(1.03);
@@ -942,11 +1160,15 @@ def appliquer_style():
         }
         .hero-poster-fiche img,
         .hero-poster-fiche .affiche-maison {
+            position: absolute;
+            inset: 0;
             width: 100%;
             height: 100%;
-            aspect-ratio: 2 / 3;
             object-fit: cover;
             display: block;
+        }
+        .hero-poster-fiche img {
+            transition: opacity 0.25s ease;
         }
         .hero-poster-fiche .affiche-maison {
             display: flex;
@@ -1450,23 +1672,61 @@ def appliquer_style():
             aspect-ratio: 2 / 3;
             border-radius: 8px;
             overflow: hidden;
+            background-color: #2B2420;
         }
         a.carte-accueil-affiche {
+            position: relative;
             width: 100%;
             height: 100%;
             display: block;
             overflow: hidden;
             border-radius: 8px;
+            background-color: #2B2420;
             cursor: pointer;
             text-decoration: none;
         }
-        a.carte-accueil-affiche img {
+        a.carte-accueil-affiche img,
+        a.carte-accueil-affiche .affiche-maison {
+            position: absolute;
+            inset: 0;
             width: 100%;
             height: 100%;
             object-fit: cover;
             border-radius: 8px;
             display: block;
-            transition: transform 0.2s ease;
+            transition: opacity 0.25s ease, transform 0.2s ease;
+        }
+        a.carte-accueil-affiche .affiche-maison {
+            display: flex;
+        }
+        @keyframes zesteRefletAffiche {
+            0% {
+                transform: translateX(-100%);
+            }
+            100% {
+                transform: translateX(100%);
+            }
+        }
+        img.affiche-img {
+            opacity: 0;
+        }
+        img.affiche-img.est-chargee {
+            opacity: 1;
+        }
+        .affiche-chargement::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background: linear-gradient(
+                115deg,
+                rgba(255, 255, 255, 0) 30%,
+                rgba(255, 255, 255, 0.10) 50%,
+                rgba(255, 255, 255, 0) 70%
+            );
+            will-change: transform;
+            animation: zesteRefletAffiche 1.4s ease-in-out infinite;
         }
         a.carte-accueil-affiche:hover img {
             transform: scale(1.04);
@@ -1696,23 +1956,646 @@ def appliquer_style():
             height: 19px;
         }
 
-        /* Page « Ma liste » : en-tête et état vide */
-        .ma-liste-entete {
+        /* Page « Ma liste » et « Catalogue » : en-tête, filtres, pagination, grille dense et état vide */
+        .ma-liste-entete,
+        .catalogue-entete {
             display: flex;
-            align-items: baseline;
+            align-items: center;
             justify-content: space-between;
             flex-wrap: wrap;
             gap: 0.75rem;
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
             margin: 0.25rem 0 0.75rem 0;
         }
-        .ma-liste-entete h2 {
+        .catalogue-entete-gauche {
+            display: flex;
+            flex-direction: column;
+            gap: 0.15rem;
+            min-width: 0;
+            max-width: 100%;
+        }
+        .ma-liste-entete h2,
+        .catalogue-entete h2 {
             margin: 0;
         }
-        .ma-liste-compteur {
+        .ma-liste-compteur,
+        .catalogue-compteur {
             color: #CBBFAD;
             font-size: 0.95rem;
             font-weight: 600;
             margin: 0;
+        }
+        .catalogue-label-inline {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #8f7f70;
+            white-space: nowrap;
+            line-height: 1;
+        }
+        a.catalogue-reinit,
+        a.catalogue-reinit:visited {
+            display: inline-block;
+            color: #FC7138;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            white-space: nowrap;
+            transition: color 0.15s ease;
+        }
+        a.catalogue-reinit:hover {
+            color: #FBF7EE;
+        }
+        .st-key-catalogue_filtres {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            background-color: #2B2420;
+            border: 1px solid #3a302a;
+            border-radius: 16px;
+            padding: 0.55rem 0.95rem;
+            margin-bottom: 0.65rem;
+            display: flex !important;
+            flex-wrap: wrap !important;
+            justify-content: flex-start !important;
+            align-items: center !important;
+            column-gap: 0.55rem !important;
+            row-gap: 0.55rem !important;
+        }
+        .st-key-catalogue_ambiance {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            padding: 0.1rem 0.15rem;
+            margin-bottom: 0.95rem;
+            display: flex !important;
+            flex-wrap: wrap !important;
+            justify-content: flex-start !important;
+            align-items: center !important;
+            column-gap: 0.65rem !important;
+            row-gap: 0.45rem !important;
+        }
+        .st-key-catalogue_filtres > *,
+        .st-key-catalogue_ambiance > *,
+        .st-key-catalogue_filtres > [data-testid="stElementContainer"],
+        .st-key-catalogue_ambiance > [data-testid="stElementContainer"],
+        .st-key-catalogue_origine,
+        .st-key-catalogue_epoques,
+        .st-key-catalogue_genres {
+            flex: 0 1 auto !important;
+            width: auto !important;
+            min-width: 0;
+            max-width: 100%;
+            margin: 0 !important;
+        }
+        .st-key-catalogue_filtres > .st-key-catalogue_origine,
+        .st-key-catalogue_filtres > :has(.st-key-catalogue_origine) {
+            margin-right: 1.2rem !important;
+        }
+        .st-key-catalogue_filtres [data-testid="stMarkdown"],
+        .st-key-catalogue_filtres [data-testid="stMarkdownContainer"],
+        .st-key-catalogue_ambiance [data-testid="stMarkdown"],
+        .st-key-catalogue_ambiance [data-testid="stMarkdownContainer"] {
+            width: auto !important;
+            margin: 0 !important;
+        }
+        .st-key-catalogue_filtres p,
+        .st-key-catalogue_ambiance p {
+            margin: 0 !important;
+            line-height: 1;
+        }
+        .st-key-catalogue_origine [data-testid="stButtonGroup"] {
+            display: inline-flex !important;
+            flex-wrap: wrap;
+            align-items: center;
+            width: fit-content !important;
+            max-width: 100%;
+            background-color: #1E1916 !important;
+            border: 1px solid #3a302a !important;
+            border-radius: 999px !important;
+            padding: 4px !important;
+            gap: 4px !important;
+        }
+        .st-key-catalogue_origine [data-testid="stButtonGroup"] > *,
+        .st-key-catalogue_origine button,
+        .st-key-catalogue_origine button:first-child,
+        .st-key-catalogue_origine button:last-child,
+        .st-key-catalogue_origine button:not(:first-child):not(:last-child) {
+            border: 0 !important;
+            border-left: 0 !important;
+            border-right: 0 !important;
+            border-radius: 999px !important;
+            box-shadow: none !important;
+            outline: none !important;
+        }
+        .st-key-catalogue_origine button[kind="segmented_control"],
+        .st-key-catalogue_origine [data-testid="stBaseButton-segmented_control"] {
+            background-color: transparent !important;
+            color: #d8c8b6 !important;
+            font-size: 13px !important;
+            font-weight: 600 !important;
+            padding: 0.3rem 0.85rem !important;
+            min-height: 30px !important;
+            height: auto !important;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+        .st-key-catalogue_origine button[kind="segmented_control"] *,
+        .st-key-catalogue_origine [data-testid="stBaseButton-segmented_control"] * {
+            color: #d8c8b6 !important;
+        }
+        .st-key-catalogue_origine button[kind="segmented_control"]:hover,
+        .st-key-catalogue_origine button[kind="segmented_control"]:hover *,
+        .st-key-catalogue_origine [data-testid="stBaseButton-segmented_control"]:hover,
+        .st-key-catalogue_origine [data-testid="stBaseButton-segmented_control"]:hover * {
+            color: #FBF7EE !important;
+        }
+        .st-key-catalogue_origine button[kind="segmented_controlActive"],
+        .st-key-catalogue_origine [data-testid="stBaseButton-segmented_controlActive"],
+        .st-key-catalogue_origine [aria-pressed="true"],
+        .st-key-catalogue_origine [aria-checked="true"] {
+            background-color: #FC7138 !important;
+            color: #1E1916 !important;
+            font-size: 13px !important;
+            font-weight: 700 !important;
+            padding: 0.3rem 0.85rem !important;
+            min-height: 30px !important;
+            height: auto !important;
+        }
+        .st-key-catalogue_origine button[kind="segmented_controlActive"] *,
+        .st-key-catalogue_origine [data-testid="stBaseButton-segmented_controlActive"] *,
+        .st-key-catalogue_origine [aria-pressed="true"] *,
+        .st-key-catalogue_origine [aria-checked="true"] * {
+            color: #1E1916 !important;
+            font-weight: 700 !important;
+        }
+        .st-key-catalogue_epoques [data-testid="stButtonGroup"],
+        .st-key-catalogue_genres [data-testid="stButtonGroup"] {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            max-width: 100%;
+        }
+        .st-key-catalogue_epoques button[kind="pills"],
+        .st-key-catalogue_epoques [data-testid="stBaseButton-pills"],
+        .st-key-catalogue_genres button[kind="pills"],
+        .st-key-catalogue_genres [data-testid="stBaseButton-pills"] {
+            border-radius: 999px !important;
+            border: 1px solid #4a3e36 !important;
+            background-color: transparent !important;
+            color: #d8c8b6 !important;
+            font-size: 13px !important;
+            font-weight: 600 !important;
+            padding: 0.28rem 0.78rem !important;
+            min-height: 30px !important;
+            height: auto !important;
+            box-shadow: none !important;
+            transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+        }
+        .st-key-catalogue_epoques button[kind="pills"] *,
+        .st-key-catalogue_epoques [data-testid="stBaseButton-pills"] *,
+        .st-key-catalogue_genres button[kind="pills"] *,
+        .st-key-catalogue_genres [data-testid="stBaseButton-pills"] * {
+            color: #d8c8b6 !important;
+        }
+        .st-key-catalogue_epoques button[kind="pills"]:hover,
+        .st-key-catalogue_epoques [data-testid="stBaseButton-pills"]:hover,
+        .st-key-catalogue_genres button[kind="pills"]:hover,
+        .st-key-catalogue_genres [data-testid="stBaseButton-pills"]:hover {
+            border-color: #7c695c !important;
+            color: #FBF7EE !important;
+        }
+        .st-key-catalogue_epoques button[kind="pills"]:hover *,
+        .st-key-catalogue_epoques [data-testid="stBaseButton-pills"]:hover *,
+        .st-key-catalogue_genres button[kind="pills"]:hover *,
+        .st-key-catalogue_genres [data-testid="stBaseButton-pills"]:hover * {
+            color: #FBF7EE !important;
+        }
+        .st-key-catalogue_epoques button[kind="pillsActive"],
+        .st-key-catalogue_epoques [data-testid="stBaseButton-pillsActive"],
+        .st-key-catalogue_epoques [aria-pressed="true"],
+        .st-key-catalogue_epoques [aria-checked="true"],
+        .st-key-catalogue_genres button[kind="pillsActive"],
+        .st-key-catalogue_genres [data-testid="stBaseButton-pillsActive"],
+        .st-key-catalogue_genres [aria-pressed="true"],
+        .st-key-catalogue_genres [aria-checked="true"] {
+            border-radius: 999px !important;
+            border: 1px solid #FC7138 !important;
+            color: #FC7138 !important;
+            background-color: rgba(252, 113, 56, 0.12) !important;
+            font-size: 13px !important;
+            font-weight: 600 !important;
+            padding: 0.28rem 0.78rem !important;
+            min-height: 30px !important;
+            height: auto !important;
+            box-shadow: none !important;
+        }
+        .st-key-catalogue_epoques button[kind="pillsActive"] *,
+        .st-key-catalogue_epoques [data-testid="stBaseButton-pillsActive"] *,
+        .st-key-catalogue_epoques [aria-pressed="true"] *,
+        .st-key-catalogue_epoques [aria-checked="true"] *,
+        .st-key-catalogue_genres button[kind="pillsActive"] *,
+        .st-key-catalogue_genres [data-testid="stBaseButton-pillsActive"] *,
+        .st-key-catalogue_genres [aria-pressed="true"] *,
+        .st-key-catalogue_genres [aria-checked="true"] * {
+            color: #FC7138 !important;
+        }
+        .st-key-catalogue_filtres > .st-key-catalogue_tri,
+        .st-key-catalogue_filtres > :has(.st-key-catalogue_tri) {
+            flex: 0 0 auto !important;
+            margin-left: auto !important;
+            width: 185px !important;
+            max-width: 100%;
+        }
+        .st-key-catalogue_tri [data-testid="stSelectbox"] {
+            margin: 0 !important;
+        }
+        .st-key-catalogue_tri [data-baseweb="select"] > div {
+            min-height: 38px;
+            height: 38px;
+            background-color: #1E1916;
+            border: 1px solid #4a3e36;
+            color: #FBF7EE;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .st-key-catalogue_tri [data-baseweb="select"] svg {
+            fill: #CBBFAD;
+        }
+        .catalogue-plus-conteneur {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            display: flex;
+            justify-content: center;
+            margin: 1.35rem 0 0.5rem 0;
+        }
+        .catalogue-plus-conteneur[hidden] {
+            display: none !important;
+        }
+        .catalogue-bouton-plus {
+            box-sizing: border-box;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 42px;
+            padding: 0 1.4rem;
+            border-radius: 8px;
+            background-color: #2B2420;
+            border: 1px solid #3E342E;
+            color: #FBF7EE;
+            font-family: inherit;
+            font-size: 0.94rem;
+            font-weight: 600;
+            line-height: 1;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+        }
+        .catalogue-bouton-plus:hover {
+            border-color: #FC7138;
+            color: #FC7138;
+        }
+        .catalogue-bouton-plus:focus-visible {
+            outline: 2px solid #FC7138;
+            outline-offset: 2px;
+        }
+        .catalogue-sentinelle {
+            width: 100%;
+            height: 1px;
+            pointer-events: none;
+        }
+        .catalogue-sentinelle[hidden] {
+            display: none !important;
+        }
+        .grille-catalogue {
+            box-sizing: border-box;
+            display: grid;
+            grid-template-columns: repeat(8, minmax(0, 1fr));
+            gap: 0.85rem;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            scroll-margin-top: 84px;
+        }
+        .carte-catalogue {
+            position: relative;
+            box-sizing: border-box;
+            min-width: 0;
+            max-width: 100%;
+            container-type: inline-size;
+            contain: layout style paint;
+            aspect-ratio: 2 / 3;
+            border-radius: 10px;
+            overflow: hidden;
+            background-color: #2B2420;
+            border: 1px solid #3E342E;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        }
+        a.carte-catalogue-lien,
+        a.carte-catalogue-lien:visited {
+            position: relative;
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 9px;
+            background-color: #2B2420;
+            text-decoration: none;
+            color: #FBF7EE;
+            overflow: hidden;
+        }
+        a.carte-catalogue-lien img,
+        a.carte-catalogue-lien .affiche-maison {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            border-radius: 0;
+            transition: opacity 0.25s ease, transform 0.22s ease;
+        }
+        a.carte-catalogue-lien .affiche-maison {
+            display: flex;
+            padding: 0.7rem 0.55rem 2.4rem 0.55rem;
+        }
+        a.carte-catalogue-lien .affiche-maison-marque {
+            font-size: 0.65rem;
+        }
+        a.carte-catalogue-lien .affiche-maison-titre {
+            font-size: 0.95rem;
+            -webkit-line-clamp: 3;
+        }
+        a.carte-catalogue-lien .affiche-maison-annee {
+            font-size: 0.72rem;
+        }
+        .carte-catalogue:hover a.carte-catalogue-lien img,
+        .carte-catalogue:hover a.carte-catalogue-lien .affiche-maison {
+            transform: scale(1.04);
+        }
+        .carte-catalogue-voile {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            background: linear-gradient(
+                to top,
+                rgba(14, 11, 9, 0.95) 0%,
+                rgba(14, 11, 9, 0.62) 34%,
+                rgba(14, 11, 9, 0) 68%
+            );
+            pointer-events: none;
+        }
+        .carte-catalogue-legende {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 2;
+            padding: 0.5rem 0.58rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.14rem;
+            pointer-events: none;
+        }
+        .carte-catalogue-titre {
+            font-family: 'PT Sans Narrow', sans-serif;
+            font-size: 0.98rem;
+            font-weight: 700;
+            line-height: 1.12;
+            color: #FFFFFF;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+        }
+        .carte-catalogue-note {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.22rem;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #FBF7EE;
+            line-height: 1.1;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+        }
+        .carte-catalogue-etoile {
+            color: #FC7138;
+        }
+        .carte-catalogue a.bouton-coeur {
+            z-index: 4;
+            backdrop-filter: none;
+            background-color: rgba(20, 16, 14, 0.84);
+        }
+        .carte-catalogue-badge-ba {
+            position: absolute;
+            top: 0.45rem;
+            left: 0.45rem;
+            z-index: 3;
+            width: 24px;
+            height: 24px;
+            border-radius: 999px;
+            background-color: rgba(20, 16, 14, 0.84);
+            border: 1px solid rgba(251, 247, 238, 0.22);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+        .carte-catalogue-badge-ba svg {
+            display: block;
+            width: 10px;
+            height: 10px;
+            transform: translateX(0.5px);
+        }
+        .carte-catalogue-voile-apercu,
+        .carte-catalogue-apercu {
+            display: none;
+        }
+        @media (hover: hover) {
+            .carte-catalogue-legende {
+                transition: opacity 0.18s ease 0s;
+            }
+            .carte-catalogue-voile-apercu {
+                display: block;
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                height: 80%;
+                z-index: 2;
+                background: linear-gradient(
+                    to top,
+                    rgba(20, 16, 14, 0.92) 0%,
+                    rgba(20, 16, 14, 0.92) 84%,
+                    rgba(20, 16, 14, 0) 100%
+                );
+                opacity: 0;
+                transform: translateY(14px);
+                transition: opacity 0.22s ease 0s, transform 0.22s ease 0s;
+                pointer-events: none;
+            }
+            .carte-catalogue-apercu {
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                z-index: 2;
+                max-height: 75%;
+                overflow: hidden;
+                padding: clamp(0.45rem, 3cqw, 0.75rem) clamp(0.5rem, 3.2cqw, 0.72rem);
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: clamp(0.16rem, 1.1cqw, 0.28rem);
+                opacity: 0;
+                transform: translateY(12px);
+                transition: opacity 0.22s ease 0s, transform 0.22s ease 0s;
+                pointer-events: none;
+            }
+            .carte-catalogue-apercu .carte-catalogue-titre {
+                font-size: clamp(13.5px, 6cqw, 18.5px);
+                line-height: 1.12;
+                -webkit-line-clamp: 2;
+                flex-shrink: 0;
+            }
+            .carte-catalogue-apercu-meta {
+                display: block;
+                width: 100%;
+                font-size: clamp(10.5px, 4.65cqw, 14px);
+                font-weight: 600;
+                line-height: 1.2;
+                color: #D8CEBE;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                flex-shrink: 0;
+            }
+            .carte-catalogue-apercu-genres {
+                display: flex;
+                flex-wrap: wrap;
+                gap: clamp(0.18rem, 1cqw, 0.28rem);
+                flex-shrink: 0;
+            }
+            .carte-catalogue-apercu-genres .pastille-genre {
+                font-size: clamp(9.5px, 4cqw, 12px);
+                line-height: 1.15;
+                padding: clamp(1px, 0.6cqw, 2.5px) clamp(5px, 2.2cqw, 8px);
+                margin: 0;
+                white-space: nowrap;
+            }
+            .carte-catalogue-apercu-resume {
+                display: -webkit-box;
+                -webkit-line-clamp: 6;
+                -webkit-box-orient: vertical;
+                overflow: hidden;
+                width: 100%;
+                flex: 0 1 auto;
+                min-height: 0;
+                font-size: clamp(10px, 4.65cqw, 14px);
+                line-height: 1.45;
+                color: #EFE8DC;
+            }
+            .carte-catalogue-apercu-cta {
+                font-size: clamp(10.5px, 4.65cqw, 14px);
+                font-weight: 700;
+                line-height: 1.2;
+                color: #FC7138;
+                margin-top: clamp(1px, 0.5cqw, 4px);
+                flex-shrink: 0;
+            }
+            .carte-catalogue:hover .carte-catalogue-legende {
+                opacity: 0;
+                transition-delay: 0.3s;
+            }
+            .carte-catalogue:hover .carte-catalogue-voile-apercu,
+            .carte-catalogue:hover .carte-catalogue-apercu {
+                opacity: 1;
+                transform: translateY(0);
+                transition-delay: 0.3s;
+            }
+            a.carte-catalogue-lien:focus-visible {
+                outline: 2px solid #FC7138;
+                outline-offset: -2px;
+            }
+            a.carte-catalogue-lien:focus-visible .carte-catalogue-legende {
+                opacity: 0;
+                transition-delay: 0s;
+            }
+            a.carte-catalogue-lien:focus-visible .carte-catalogue-voile-apercu,
+            a.carte-catalogue-lien:focus-visible .carte-catalogue-apercu {
+                opacity: 1;
+                transform: translateY(0);
+                transition-delay: 0s;
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            a.carte-catalogue-lien img,
+            a.carte-catalogue-lien .affiche-maison,
+            .carte-catalogue-legende,
+            .carte-catalogue-voile-apercu,
+            .carte-catalogue-apercu {
+                transition: none !important;
+            }
+            .carte-catalogue:hover a.carte-catalogue-lien img,
+            .carte-catalogue:hover a.carte-catalogue-lien .affiche-maison,
+            .carte-catalogue-voile-apercu,
+            .carte-catalogue-apercu {
+                transform: none !important;
+            }
+        }
+        @media (max-width: 1500px) {
+            .grille-catalogue {
+                grid-template-columns: repeat(6, minmax(0, 1fr));
+            }
+            .ma-liste-panneau-grille {
+                grid-template-columns: repeat(auto-fill, calc((100% - 5 * 0.85rem) / 6 * 0.8));
+            }
+        }
+        @media (max-width: 1150px) {
+            .grille-catalogue {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+            .ma-liste-panneau-grille {
+                grid-template-columns: repeat(auto-fill, calc((100% - 3 * 0.85rem) / 4 * 0.8));
+            }
+        }
+        @media (max-width: 768px) {
+            .grille-catalogue {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.65rem;
+            }
+            .ma-liste-panneau-grille {
+                grid-template-columns: repeat(2, minmax(0, calc((100% - 0.65rem) / 2 * 0.82)));
+                gap: 0.65rem;
+            }
+            .ma-liste-panneau-reco {
+                padding: 0.85rem 0.8rem 0.95rem 0.8rem;
+            }
+            .st-key-catalogue_filtres {
+                padding: 0.6rem 0.75rem;
+                row-gap: 0.55rem;
+            }
+            .st-key-catalogue_filtres > .st-key-catalogue_origine,
+            .st-key-catalogue_filtres > :has(.st-key-catalogue_origine) {
+                flex: 0 0 100% !important;
+                width: 100% !important;
+                margin-right: 0 !important;
+            }
+            .st-key-catalogue_filtres > .st-key-catalogue_tri,
+            .st-key-catalogue_filtres > :has(.st-key-catalogue_tri) {
+                margin-left: 0 !important;
+                width: min(200px, 100%) !important;
+            }
         }
         .carte-accueil.carte-retiree a.carte-accueil-affiche,
         .carte-accueil.carte-retiree .carte-accueil-infos > :not(.carte-retiree-mention) {
@@ -1731,6 +2614,187 @@ def appliquer_style():
         }
         .carte-accueil.carte-retiree .carte-retiree-mention {
             display: block;
+        }
+        .carte-catalogue.carte-retiree a.carte-catalogue-lien {
+            opacity: 0.42;
+            filter: grayscale(0.75);
+            transition: opacity 0.15s ease, filter 0.15s ease;
+        }
+        .carte-fav-reco-btn {
+            position: absolute;
+            left: 0.45rem;
+            right: 0.45rem;
+            bottom: 0.45rem;
+            z-index: 4;
+            box-sizing: border-box;
+            min-height: 28px;
+            padding: 0.28rem 0.45rem;
+            border-radius: 7px;
+            background-color: rgba(43, 36, 32, 0.94);
+            border: 1px solid #3E342E;
+            color: #FBF7EE;
+            font-family: inherit;
+            font-size: 0.74rem;
+            font-weight: 600;
+            line-height: 1.15;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.18s ease, border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+        }
+        .carte-fav-reco-btn:hover,
+        .carte-catalogue.est-ouvert .carte-fav-reco-btn {
+            border-color: #FC7138;
+            color: #FC7138;
+        }
+        .carte-fav-reco-btn:focus-visible {
+            opacity: 1;
+            pointer-events: auto;
+            outline: 2px solid #FC7138;
+            outline-offset: 2px;
+        }
+        .carte-catalogue.est-ouvert {
+            border-color: #FC7138;
+        }
+        .carte-catalogue.est-ouvert .carte-fav-reco-btn {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        @media (hover: hover) {
+            .grille-ma-liste-favoris .carte-catalogue:has(.carte-fav-reco-btn):hover .carte-fav-reco-btn,
+            .grille-ma-liste-favoris .carte-catalogue:has(.carte-fav-reco-btn):focus-within .carte-fav-reco-btn {
+                opacity: 1;
+                pointer-events: auto;
+                transition-delay: 0.3s;
+            }
+            .grille-ma-liste-favoris .carte-catalogue:has(.carte-fav-reco-btn):hover .carte-catalogue-legende,
+            .grille-ma-liste-favoris .carte-catalogue:has(.carte-fav-reco-btn):focus-within .carte-catalogue-legende,
+            .grille-ma-liste-favoris .carte-catalogue.est-ouvert .carte-catalogue-legende {
+                bottom: 2.15rem;
+            }
+            .grille-ma-liste-favoris .carte-catalogue:has(.carte-fav-reco-btn) .carte-catalogue-apercu {
+                padding-bottom: 2.35rem;
+            }
+            .grille-ma-liste-favoris .carte-catalogue.est-ouvert .carte-fav-reco-btn,
+            .grille-ma-liste-favoris .carte-catalogue .carte-fav-reco-btn:focus-visible {
+                transition-delay: 0s;
+            }
+        }
+        .grille-ma-liste-favoris .carte-catalogue.est-ouvert .carte-catalogue-legende {
+            bottom: 2.15rem;
+        }
+        @media (hover: none), (pointer: coarse), (max-width: 768px) {
+            .grille-ma-liste-favoris .carte-catalogue:has(.carte-fav-reco-btn) .carte-fav-reco-btn {
+                opacity: 1;
+                pointer-events: auto;
+            }
+            .grille-ma-liste-favoris .carte-catalogue:has(.carte-fav-reco-btn) .carte-catalogue-legende {
+                bottom: 2.15rem;
+            }
+        }
+        @keyframes zestePanneauOuverture {
+            from {
+                opacity: 0;
+                transform: translateY(-6px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .ma-liste-panneau-reco {
+            position: relative;
+            grid-column: 1 / -1;
+            box-sizing: border-box;
+            width: 100%;
+            background-color: #2F2723;
+            border: 1px solid rgba(252, 113, 56, 0.35);
+            border-radius: 16px;
+            padding: 1rem 1.15rem 1.15rem 1.15rem;
+            margin: 24px 0;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+            animation: zestePanneauOuverture 0.2s ease-out;
+        }
+        .ma-liste-panneau-reco[hidden] {
+            display: none !important;
+        }
+        .ma-liste-panneau-reco::before {
+            content: "";
+            position: absolute;
+            top: -8px;
+            left: var(--fleche-x, 50%);
+            width: 14px;
+            height: 14px;
+            background-color: #2F2723;
+            border-left: 1px solid rgba(252, 113, 56, 0.35);
+            border-top: 1px solid rgba(252, 113, 56, 0.35);
+            transform: translateX(-50%) rotate(45deg);
+            pointer-events: none;
+        }
+        .ma-liste-panneau-entete {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 0.9rem;
+        }
+        .ma-liste-panneau-titres {
+            min-width: 0;
+        }
+        .ma-liste-panneau-titre {
+            margin: 0;
+            min-width: 0;
+        }
+        .ma-liste-panneau-sous-titre {
+            margin: 0.2rem 0 0 0;
+            font-size: 0.82rem;
+            line-height: 1.3;
+            color: #A89D8D;
+        }
+        .ma-liste-panneau-fermer {
+            box-sizing: border-box;
+            flex-shrink: 0;
+            width: 34px;
+            height: 34px;
+            min-width: 34px;
+            min-height: 34px;
+            border-radius: 50%;
+            border: 1px solid #3E342E;
+            background-color: #1E1916;
+            color: #FBF7EE;
+            font-size: 0.95rem;
+            font-weight: 700;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+        }
+        .ma-liste-panneau-fermer:hover {
+            border-color: #FC7138;
+            color: #FC7138;
+        }
+        .ma-liste-panneau-fermer:focus-visible {
+            outline: 2px solid #FC7138;
+            outline-offset: 2px;
+        }
+        .ma-liste-panneau-grille {
+            box-sizing: border-box;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, calc((100% - 7 * 0.85rem) / 8 * 0.8));
+            justify-content: start;
+            gap: 0.85rem;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
+        .ma-liste-recos-caches[hidden] {
+            display: none !important;
         }
         .ma-liste-vide {
             background-color: #2B2420;
@@ -1829,8 +2893,9 @@ def appliquer_style():
                 height: auto;
                 min-height: clamp(215px, 34vh, 280px);
             }
-            a.hero-poster img {
+            a.hero-poster {
                 height: clamp(220px, 34.5vh, 310px);
+                width: calc(clamp(220px, 34.5vh, 310px) * 2 / 3);
             }
             .hero-poster-fiche {
                 height: clamp(180px, 29.5vh, 255px);
@@ -1934,26 +2999,34 @@ def appliquer_style():
             .block-container:has(.st-key-hero_bandeau_fiche) .st-key-hero_contenu > [data-testid="stElementContainer"]:first-child {
                 flex: 0 0 auto;
                 height: 100%;
-                aspect-ratio: 2 / 3;
-                width: auto;
+                width: fit-content;
                 min-height: 0;
                 min-width: 0;
             }
             .block-container:has(.st-key-hero_bandeau_fiche) .st-key-hero_contenu > [data-testid="stElementContainer"]:first-child > [data-testid="stMarkdown"],
             .block-container:has(.st-key-hero_bandeau_fiche) .st-key-hero_contenu > [data-testid="stElementContainer"]:first-child [data-testid="stMarkdownContainer"],
-            .block-container:has(.st-key-hero_bandeau_fiche) .hero-poster-enveloppe,
-            .block-container:has(.st-key-hero_bandeau_fiche) .hero-poster-fiche {
-                width: 100%;
+            .block-container:has(.st-key-hero_bandeau_fiche) .hero-poster-enveloppe {
+                width: fit-content;
                 height: 100%;
+                min-height: 0;
+                display: block;
+            }
+            .block-container:has(.st-key-hero_bandeau_fiche) .hero-poster-fiche {
+                position: relative;
+                height: 100%;
+                width: auto;
+                max-height: 100%;
+                aspect-ratio: 2 / 3;
                 min-height: 0;
                 display: block;
             }
             .block-container:has(.st-key-hero_bandeau_fiche) .hero-poster-fiche img,
             .block-container:has(.st-key-hero_bandeau_fiche) .hero-poster-fiche .affiche-maison {
+                position: absolute;
+                inset: 0;
                 width: 100%;
                 height: 100%;
                 max-height: 100%;
-                aspect-ratio: 2 / 3;
                 object-fit: cover;
             }
             .block-container:has(.st-key-hero_bandeau_fiche) .hero-poster-fiche .affiche-maison {
@@ -1990,6 +3063,7 @@ def appliquer_style():
                 height: 2.85rem;
                 margin: 0.2rem 0 0.5rem 0;
             }
+            [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.nav-catalogue),
             [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.nav-ma-liste),
             [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard),
             [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-son-on),
@@ -2002,13 +3076,15 @@ def appliquer_style():
                 margin-right: 0 !important;
                 justify-content: center;
             }
+            [data-testid="stHorizontalBlock"]:has(.nav-logo) a.nav-catalogue,
             [data-testid="stHorizontalBlock"]:has(.nav-logo) a.nav-ma-liste {
-                padding: 0 0.72rem;
-                font-size: 0.86rem;
+                padding: 0 0.65rem;
+                font-size: 0.84rem;
+                gap: 0.35rem;
             }
             [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard) button {
-                padding: 0 0.78rem;
-                font-size: 0.86rem;
+                padding: 0 0.72rem;
+                font-size: 0.84rem;
             }
             [data-testid="stHorizontalBlock"]:has(.ancrage-cat) {
                 flex-wrap: wrap;
@@ -2017,6 +3093,9 @@ def appliquer_style():
             .carte-reco {
                 height: auto;
                 min-height: 220px;
+            }
+            .carte-accueil .affiche-enveloppe {
+                height: 196px;
             }
             .st-key-hero_bandeau,
             .st-key-hero_bandeau_fiche {
@@ -2072,8 +3151,29 @@ def appliquer_style():
             }
         }
         @media (prefers-reduced-motion: reduce) {
-            .lecteur-ba-calque {
-                animation: none;
+            .lecteur-ba-calque,
+            .ma-liste-panneau-reco {
+                animation: none !important;
+            }
+            .carte-fav-reco-btn,
+            img.affiche-img {
+                transition: none !important;
+            }
+            .affiche-chargement::before {
+                display: none !important;
+                animation: none !important;
+            }
+            .hero-projecteur {
+                display: none !important;
+            }
+            .hero-fond,
+            a.nav-logo .icone-orange .orange-oeil-ouvert,
+            a.nav-logo .icone-orange .orange-sourire {
+                animation: none !important;
+                will-change: auto;
+            }
+            .hero-fond {
+                transform: scale(1.08);
             }
         }
         @media (max-width: 672px) {
@@ -2082,13 +3182,24 @@ def appliquer_style():
             }
         }
         @media (max-width: 480px) {
+            [data-testid="stHorizontalBlock"]:has(.nav-logo) a.nav-catalogue,
+            [data-testid="stHorizontalBlock"]:has(.nav-logo) a.nav-ma-liste {
+                padding: 0 0.52rem;
+                font-size: 0.8rem;
+            }
+            [data-testid="stHorizontalBlock"]:has(.nav-logo) a.nav-catalogue svg {
+                display: none;
+            }
+            [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard) button {
+                padding: 0 0.58rem;
+            }
             [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard) button p {
                 font-size: 0;
                 line-height: 0;
             }
             [data-testid="stHorizontalBlock"]:has(.nav-logo) > div:has(.ancrage-hasard) button p::after {
                 content: "Hasard";
-                font-size: 0.86rem;
+                font-size: 0.8rem;
                 line-height: 1;
             }
         }
@@ -2100,10 +3211,24 @@ def appliquer_style():
         st.markdown(
             """
             <style>
+            @keyframes zesteRevelerCategoriesSecours {
+                to {
+                    visibility: visible;
+                    opacity: 1;
+                }
+            }
+            html:not(.zeste-categories-pretes) [data-testid="stHorizontalBlock"]:has(.ancrage-cat),
+            html:not(.zeste-categories-pretes) .accueil-categories-conteneur {
+                visibility: hidden;
+                opacity: 0;
+                animation: zesteRevelerCategoriesSecours 0s linear 0.45s forwards;
+            }
             html:not(.zeste-noel-actif) .icone-orange-noel,
             html:not(.zeste-noel-actif) .hero-branches-noel,
             html:not(.zeste-noel-actif) .hero-sapins-noel,
             html:not(.zeste-noel-actif) .nav-guirlande-noel,
+            html:not(.zeste-noel-actif) .noel-neige-sol,
+            html:not(.zeste-noel-actif) .noel-bonhomme,
             html:not(.zeste-noel-actif) [data-testid="stHorizontalBlock"]:has(.ancrage-cat) > div:has(.ancrage-cat-noel),
             html:not(.zeste-noel-actif) .groupe-categorie-page[data-categorie="noel"],
             html.zeste-noel-actif .nav-logo-mascotte .icone-orange:not(.icone-orange-noel) {
@@ -2113,21 +3238,6 @@ def appliquer_style():
                 display: inline-flex;
                 align-items: center;
                 flex-shrink: 0;
-            }
-            html.zeste-noel-actif [data-testid="stHorizontalBlock"]:has(.nav-logo) {
-                margin-bottom: 1.75rem;
-            }
-            @media (min-width: 769px) {
-                html.zeste-noel-actif .st-key-hero_bandeau,
-                html.zeste-noel-actif .st-key-hero_bandeau_fiche {
-                    padding-top: clamp(1.35rem, 2.2vh, 1.85rem);
-                }
-                html.zeste-noel-actif a.hero-poster img {
-                    height: clamp(235px, 38vh, 460px);
-                }
-                html.zeste-noel-actif .ma-liste-entete {
-                    padding-top: 0.9rem;
-                }
             }
             @keyframes zesteScintillementDoux {
                 0%, 100% { opacity: 1; }
@@ -2265,6 +3375,51 @@ def appliquer_style():
                 pointer-events: none;
                 z-index: 40;
             }
+            .noel-neige-sol {
+                position: fixed;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                width: 100%;
+                height: 45px;
+                z-index: 45;
+                pointer-events: none;
+                overflow: hidden;
+            }
+            .noel-neige-sol-svg {
+                display: block;
+                width: 100%;
+                height: 100%;
+            }
+            .noel-neige-paillette {
+                position: absolute;
+                border-radius: 50%;
+                background-color: #FFFFFF;
+                pointer-events: none;
+            }
+            @keyframes zesteBonhommeBalancement {
+                0% { transform: rotate(-1.5deg); }
+                100% { transform: rotate(1.5deg); }
+            }
+            .noel-bonhomme {
+                position: fixed;
+                left: clamp(14px, 2.2vw, 44px);
+                bottom: 8px;
+                z-index: 46;
+                pointer-events: none;
+                line-height: 0;
+                transform-origin: 50% 94%;
+                animation: zesteBonhommeBalancement 4.8s ease-in-out infinite alternate;
+            }
+            .noel-bonhomme-svg {
+                display: block;
+                width: 97px;
+                height: 140px;
+                overflow: visible;
+            }
+            html.zeste-noel-actif .bandeau-noel-ee {
+                bottom: 3.5rem;
+            }
             .bandeau-noel-ee {
                 position: fixed;
                 left: 50%;
@@ -2290,8 +3445,11 @@ def appliquer_style():
                 transform: translateX(-50%) translateY(0);
             }
             @media (max-width: 768px) {
-                html.zeste-noel-actif [data-testid="stHorizontalBlock"]:has(.nav-logo) {
-                    margin-bottom: 0.65rem;
+                .noel-neige-sol {
+                    height: 32px;
+                }
+                .noel-bonhomme {
+                    display: none !important;
                 }
                 .nav-guirlande-noel {
                     left: 10px;
@@ -2354,8 +3512,12 @@ def appliquer_style():
                     display: none !important;
                 }
                 .nav-ampoule-item,
-                .hero-deco-pendule {
+                .hero-deco-pendule,
+                .noel-bonhomme {
                     animation: none !important;
+                }
+                .noel-bonhomme {
+                    transform: none !important;
                 }
                 .bandeau-noel-ee {
                     transition: none;
@@ -2443,10 +3605,12 @@ if "position_choisie" not in st.session_state:
     st.session_state["position_choisie"] = None
 if "compteur_recherche" not in st.session_state:
     st.session_state["compteur_recherche"] = 0
+if "compteur_recherche_catalogue" not in st.session_state:
+    st.session_state["compteur_recherche_catalogue"] = 0
 if "sons_actifs" not in st.session_state:
     st.session_state["sons_actifs"] = True
 if "categorie_accueil" not in st.session_state:
-    st.session_state["categorie_accueil"] = "incontournables"
+    st.session_state["categorie_accueil"] = CATEGORIE_ACCUEIL_DEFAUT
 if "page_categorie" not in st.session_state:
     st.session_state["page_categorie"] = 0
 
@@ -2472,7 +3636,9 @@ favoris_actifs = analyser_favoris(st.query_params.get("favoris", ""), ids_catalo
 page_url = str(st.query_params.get("page", "")).strip()
 
 categorie_url = str(st.query_params.get("categorie", "")).strip()
-categorie_active = categorie_url if categorie_url in CATEGORIES_ACCUEIL_VALIDES else "incontournables"
+categorie_active = (
+    categorie_url if categorie_url in CATEGORIES_ACCUEIL_VALIDES else CATEGORIE_ACCUEIL_DEFAUT
+)
 st.session_state["categorie_accueil"] = categorie_active
 
 page_cat_url = str(st.query_params.get("page_cat", "")).strip()
@@ -2497,6 +3663,8 @@ if st.session_state["position_choisie"] is not None:
     page_active = "film"
 elif page_url == "ma-liste":
     page_active = "ma-liste"
+elif page_url == "catalogue":
+    page_active = "catalogue"
 else:
     page_active = "accueil"
 
@@ -2514,11 +3682,257 @@ def lien_interne(film=None, page=None, favoris=None, categorie=None, page_cat=No
     if liste_favoris:
         valeur_fav = ",".join(urllib.parse.quote(fid) for fid in liste_favoris[:MAX_FAVORIS])
         parametres.append(f"favoris={valeur_fav}")
-    if cat and cat != "incontournables":
+    if cat and cat != CATEGORIE_ACCUEIL_DEFAUT:
         parametres.append(f"categorie={urllib.parse.quote(str(cat))}")
     if p_cat and int(p_cat) > 0:
         parametres.append(f"page_cat={int(p_cat) + 1}")
     return "?" + "&".join(parametres) if parametres else "?"
+
+
+@st.cache_data
+def obtenir_top_genres_catalogue(_catalogue, limite=8):
+    """Retourne les `limite` genres les plus fréquents hors Comédie sous forme (code_en, libelle_fr)."""
+    comptes = {}
+    for brut in _catalogue["genres"].dropna():
+        for morceau in str(brut).split(","):
+            genre = morceau.strip()
+            if genre and genre != "Comedy":
+                comptes[genre] = comptes.get(genre, 0) + 1
+    top = sorted(comptes.items(), key=lambda item: (-item[1], item[0]))[:limite]
+    return [(code, GENRES_FR.get(code, code)) for code, _ in top]
+
+
+def formater_compteur_catalogue(nb_affiches, nb_total):
+    """Formate le compteur du Catalogue (« 96 films affichés sur 3 508 » ou « 3 508 films »)."""
+    if nb_total <= 0:
+        return "0 film"
+    tot_str = f"{nb_total:,}".replace(",", " ")
+    if nb_affiches >= nb_total:
+        return f"{tot_str} film" if nb_total <= 1 else f"{tot_str} films"
+    aff_str = f"{nb_affiches:,}".replace(",", " ")
+    verbe = "film affiché sur" if nb_affiches <= 1 else "films affichés sur"
+    return f"{aff_str} {verbe} {tot_str}"
+
+
+def _extraire_infos_carte_catalogue(film):
+    """Extrait et normalise les champs affichés sur une carte du Catalogue (rendu Python ou lot JS)."""
+    affiche_brute = film.get("affiche")
+    affiche = (
+        str(affiche_brute).strip()
+        if pd.notna(affiche_brute) and str(affiche_brute).strip() != ""
+        else ""
+    )
+    titre_brut = film.get("titre")
+    titre = "" if pd.isna(titre_brut) else str(titre_brut)
+    note_brute = film.get("note_imdb")
+    note = f"{float(note_brute):.1f}" if pd.notna(note_brute) else "-"
+    annee_brute = film.get("annee")
+    annee = str(int(annee_brute)) if pd.notna(annee_brute) else ""
+    duree_brute = film.get("duree_min")
+    duree = formater_duree(duree_brute) if pd.notna(duree_brute) else ""
+    genres = _extraire_genres_fr(film.get("genres"), limite=3)
+    resume, _ = obtenir_resume(film)
+    youtube_brut = film.get("youtube_id")
+    a_ba = 1 if (pd.notna(youtube_brut) and str(youtube_brut).strip() != "") else 0
+    return {
+        "id_imdb": str(film.get("id_imdb")),
+        "affiche": affiche,
+        "titre": titre,
+        "note": note,
+        "annee": annee,
+        "duree": duree,
+        "genres": genres,
+        "resume": resume,
+        "a_ba": a_ba,
+    }
+
+
+def serialiser_lot_catalogue(films):
+    """Sérialise les films restants sous forme compacte pour le défilement continu côté navigateur."""
+    lots = []
+    for film in films.to_dict("records"):
+        infos = _extraire_infos_carte_catalogue(film)
+        lots.append(
+            [
+                infos["id_imdb"],
+                infos["titre"],
+                infos["affiche"],
+                infos["note"],
+                infos["annee"],
+                infos["duree"],
+                infos["genres"],
+                infos["resume"],
+                infos["a_ba"],
+            ]
+        )
+    return lots
+
+
+def normaliser_texte_recherche(texte):
+    """Passe en minuscules et retire accents et ligatures pour la recherche du Catalogue."""
+    if pd.isna(texte):
+        return ""
+    texte_str = str(texte).lower().replace("œ", "oe").replace("æ", "ae")
+    decomp = unicodedata.normalize("NFD", texte_str)
+    sans_accents = "".join(c for c in decomp if unicodedata.category(c) != "Mn")
+    return " ".join(sans_accents.split())
+
+
+@st.cache_data
+def construire_index_recherche_catalogue(_catalogue):
+    """Prépare un index texte normalisé sur titre, titre original, réalisateur et acteurs."""
+    colonnes_texte = []
+    for col in ("titre", "titre_original", "realisateur", "acteurs"):
+        if col in _catalogue.columns:
+            serie = _catalogue[col].fillna("").astype(str)
+        else:
+            serie = pd.Series("", index=_catalogue.index, dtype=str)
+        colonnes_texte.append(serie)
+    combine = (
+        colonnes_texte[0]
+        + " | "
+        + colonnes_texte[1]
+        + " | "
+        + colonnes_texte[2]
+        + " | "
+        + colonnes_texte[3]
+    )
+    return combine.map(normaliser_texte_recherche)
+
+
+def filtrer_et_trier_catalogue(catalogue, origine, epoques, genres, tri, recherche=""):
+    """Filtre tout le catalogue selon l'origine, les décennies, les ambiances et la recherche, puis trie."""
+    masque = pd.Series(True, index=catalogue.index)
+    if origine == "fr":
+        masque &= catalogue["langue_originale"] == "fr"
+    elif origine == "intl":
+        masque &= catalogue["langue_originale"] != "fr"
+
+    if epoques:
+        bornes = {nom: (debut, fin) for nom, debut, fin in EPOQUES_CATALOGUE}
+        masque_epoque = pd.Series(False, index=catalogue.index)
+        annees = catalogue["annee"]
+        for nom in epoques:
+            if nom in bornes:
+                d_ep, f_ep = bornes[nom]
+                masque_epoque |= annees.notna() & (annees >= d_ep) & (annees <= f_ep)
+        masque &= masque_epoque
+
+    if genres:
+        ensemble_genres = set(genres)
+        masque &= catalogue["genres"].fillna("").apply(
+            lambda val: any(g.strip() in ensemble_genres for g in str(val).split(","))
+        )
+
+    terme_norm = normaliser_texte_recherche(recherche)
+    if terme_norm:
+        index_recherche = construire_index_recherche_catalogue(catalogue)
+        masque &= index_recherche.str.contains(terme_norm, regex=False, na=False)
+
+    filtre = catalogue[masque].copy()
+    if filtre.empty:
+        return filtre
+
+    if tri == "note":
+        filtre["_plus_1000_votes"] = filtre["nb_votes_imdb"].fillna(0) >= 1000
+        return filtre.sort_values(
+            by=["_plus_1000_votes", "note_imdb", "nb_votes_imdb"],
+            ascending=[False, False, False],
+            na_position="last",
+        ).drop(columns=["_plus_1000_votes"])
+    if tri == "annee":
+        return filtre.sort_values(
+            by=["annee", "nb_votes_imdb"],
+            ascending=[False, False],
+            na_position="last",
+        )
+    return filtre.sort_values(
+        by=["nb_votes_imdb", "note_imdb"],
+        ascending=[False, False],
+        na_position="last",
+    )
+
+
+def construire_carte_catalogue_html(film, page_contexte="catalogue", bouton_recos=False):
+    """Construit une tuile affiche 2:3 du Catalogue (avec <span> uniquement dans les <a>)."""
+    infos = _extraire_infos_carte_catalogue(film)
+    lien = html.escape(lien_interne(film=infos["id_imdb"]), quote=True)
+    bouton_coeur = creer_bouton_coeur(infos["id_imdb"], page_contexte=page_contexte)
+    if infos["affiche"]:
+        url_image = html.escape(f"{URL_BASE_AFFICHE}{infos['affiche']}")
+        annee_attr = html.escape(infos["annee"], quote=True)
+        titre_attr = html.escape(infos["titre"], quote=True)
+        poster_html = (
+            f'<img class="affiche-img" src="{url_image}" alt="Affiche du film" '
+            f'loading="lazy" decoding="async" data-titre="{titre_attr}" data-annee="{annee_attr}">'
+        )
+        classe_lien = "carte-catalogue-lien affiche-chargement"
+    else:
+        poster_html = creer_affiche_maison(infos["titre"], film.get("annee"))
+        classe_lien = "carte-catalogue-lien"
+
+    titre_html = html.escape(infos["titre"])
+    note_txt = infos["note"]
+
+    morceaux_meta = [m for m in (infos["annee"], infos["duree"]) if m]
+    prefixe_meta = f"{html.escape(' · '.join(morceaux_meta))} · " if morceaux_meta else ""
+    meta_apercu_html = (
+        f'{prefixe_meta}<span class="carte-catalogue-etoile">★</span> <span>{note_txt}</span>'
+    )
+
+    pastilles_html = "".join(
+        f'<span class="pastille-genre">{html.escape(genre)}</span>'
+        for genre in infos["genres"]
+    )
+    genres_apercu_html = (
+        f'<span class="carte-catalogue-apercu-genres">{pastilles_html}</span>'
+        if pastilles_html
+        else ""
+    )
+
+    resume_html = html.escape(infos["resume"])
+    badge_ba_html = (
+        '<span class="carte-catalogue-badge-ba" title="Bande-annonce disponible" '
+        'aria-label="Bande-annonce disponible">'
+        '<svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true">'
+        '<polygon points="7 5 19 12 7 19 7 5" fill="#FC7138"/>'
+        "</svg>"
+        "</span>"
+        if infos["a_ba"]
+        else ""
+    )
+
+    bouton_recos_html = (
+        f'<button type="button" class="carte-fav-reco-btn" '
+        f'data-fav-reco-id="{html.escape(infos["id_imdb"], quote=True)}" aria-expanded="false">'
+        "<span>Voir les 5 recommandations</span></button>"
+        if bouton_recos
+        else ""
+    )
+
+    return (
+        '<div class="carte-catalogue">'
+        f'<a class="{classe_lien}" href="{lien}" target="_self">'
+        f"{poster_html}"
+        f"{badge_ba_html}"
+        '<span class="carte-catalogue-voile"></span>'
+        '<span class="carte-catalogue-voile-apercu" aria-hidden="true"></span>'
+        '<span class="carte-catalogue-legende">'
+        f'<span class="carte-catalogue-titre">{titre_html}</span>'
+        f'<span class="carte-catalogue-note"><span class="carte-catalogue-etoile">★</span><span>{note_txt}</span></span>'
+        "</span>"
+        '<span class="carte-catalogue-apercu" aria-hidden="true">'
+        f'<span class="carte-catalogue-titre">{titre_html}</span>'
+        f'<span class="carte-catalogue-apercu-meta">{meta_apercu_html}</span>'
+        f"{genres_apercu_html}"
+        f'<span class="carte-catalogue-apercu-resume">{resume_html}</span>'
+        '<span class="carte-catalogue-apercu-cta">Voir la fiche →</span>'
+        "</span>"
+        "</a>"
+        f"{bouton_coeur}"
+        f"{bouton_recos_html}"
+        "</div>"
+    )
 
 
 def creer_bouton_coeur(id_imdb, film_contexte=None, page_contexte=None):
@@ -2602,13 +4016,10 @@ def selectionner_film(position):
     st.session_state["position_choisie"] = position
     st.session_state["compteur_recherche"] += 1
 
-    if "page" in st.query_params:
-        del st.query_params["page"]
-    if favoris_actifs:
-        st.query_params["favoris"] = ",".join(favoris_actifs)
-    elif "favoris" in st.query_params:
-        del st.query_params["favoris"]
-    if categorie_active != "incontournables":
+    for cle_catalogue in ("page", "origine", "epoques", "genres", "tri", "p", "n", "q"):
+        if cle_catalogue in st.query_params:
+            del st.query_params[cle_catalogue]
+    if categorie_active != CATEGORIE_ACCUEIL_DEFAUT:
         st.query_params["categorie"] = categorie_active
     elif "categorie" in st.query_params:
         del st.query_params["categorie"]
@@ -2682,19 +4093,37 @@ def afficher_hero_affiche(film, mode_fiche=False, film_contexte=None, page_conte
             if affiche_valide
             else '<div class="hero-fond-sans-affiche"></div>'
         )
+        projecteur_html = (
+            '<div class="hero-projecteur" aria-hidden="true">'
+            '<div class="hero-projecteur-faisceau"></div>'
+            '<div class="hero-projecteur-halo"></div>'
+            '<canvas class="hero-poussiere-canvas"></canvas>'
+            "</div>"
+        )
         deco_html = f"{SVG_HERO_BRANCHES_NOEL}{SVG_HERO_SAPINS_NOEL}" if MODE_NOEL_DISPONIBLE else ""
-        st.markdown(f'{fond_html}<div class="hero-voile"></div>{deco_html}', unsafe_allow_html=True)
+        st.markdown(
+            f'{fond_html}<div class="hero-voile"></div>{projecteur_html}{deco_html}',
+            unsafe_allow_html=True,
+        )
 
         with st.container(horizontal=True, vertical_alignment="center", key="hero_contenu"):
+            annee_attr = str(int(film["annee"])) if pd.notna(film.get("annee")) else ""
             if mode_fiche:
                 poster_interne = (
-                    f'<img src="{url_image}" alt="Affiche du film">'
+                    f'<img class="affiche-img" src="{url_image}" alt="Affiche du film" '
+                    f'data-titre="{html.escape(str(film["titre"]), quote=True)}" '
+                    f'data-annee="{html.escape(annee_attr, quote=True)}">'
                     if affiche_valide
                     else creer_affiche_maison(film["titre"], film["annee"])
                 )
+                classe_hero_fiche = (
+                    "hero-poster-fiche affiche-chargement"
+                    if affiche_valide
+                    else "hero-poster-fiche"
+                )
                 st.markdown(
                     '<div class="hero-poster-enveloppe">'
-                    f'<div class="hero-poster-fiche">{poster_interne}</div>'
+                    f'<div class="{classe_hero_fiche}">{poster_interne}</div>'
                     f"{bouton_coeur}"
                     "</div>",
                     unsafe_allow_html=True,
@@ -2702,8 +4131,10 @@ def afficher_hero_affiche(film, mode_fiche=False, film_contexte=None, page_conte
             else:
                 st.markdown(
                     '<div class="hero-poster-enveloppe">'
-                    f'<a class="hero-poster" href="{lien}" target="_self">'
-                    f'<img src="{url_image}" alt="Affiche du film">'
+                    f'<a class="hero-poster affiche-chargement" href="{lien}" target="_self">'
+                    f'<img class="affiche-img" src="{url_image}" alt="Affiche du film" '
+                    f'data-titre="{html.escape(str(film["titre"]), quote=True)}" '
+                    f'data-annee="{html.escape(annee_attr, quote=True)}">'
                     "</a>"
                     f"{bouton_coeur}"
                     "</div>",
@@ -2860,9 +4291,16 @@ def construire_carte_film_html(
     if affiche_valide:
         url_image = html.escape(f"{URL_BASE_AFFICHE}{film['affiche']}")
         attribut_lazy = ' loading="lazy"' if lazy_image else ""
-        poster_html = f'<img src="{url_image}" alt="Affiche du film"{attribut_lazy}>'
+        annee_attr = str(int(film["annee"])) if pd.notna(film.get("annee")) else ""
+        poster_html = (
+            f'<img class="affiche-img" src="{url_image}" alt="Affiche du film"{attribut_lazy} '
+            f'data-titre="{html.escape(str(film["titre"]), quote=True)}" '
+            f'data-annee="{html.escape(annee_attr, quote=True)}">'
+        )
+        classe_lien_accueil = "carte-accueil-affiche affiche-chargement"
     else:
         poster_html = creer_affiche_maison(film["titre"], film["annee"])
+        classe_lien_accueil = "carte-accueil-affiche"
 
     titre_html = html.escape(str(film["titre"]))
     etoiles = formater_etoiles(film["note_imdb"])
@@ -2872,7 +4310,7 @@ def construire_carte_film_html(
     lignes_carte = [
         f'<div class="{classe_carte}">',
         '<div class="affiche-enveloppe">',
-        f'<a class="carte-accueil-affiche" href="{lien}" target="_self">'
+        f'<a class="{classe_lien_accueil}" href="{lien}" target="_self">'
         f"{poster_html}"
         "</a>",
         bouton_coeur,
@@ -2975,20 +4413,25 @@ def injecter_sons(sons_actifs):
 
             const SELECTEUR_SURVOL = [
                 "a.bouton-coeur",
+                "a.nav-catalogue",
                 "a.nav-ma-liste",
                 ".carte-accueil",
+                ".carte-catalogue",
                 "a.hero-poster",
                 "a.lien-affiche"
             ].join(", ");
 
             const SELECTEUR_CLIC = [
                 "a.bouton-coeur",
+                "a.nav-catalogue",
                 "a.nav-ma-liste",
                 "a.cat-lien",
                 "a.nav-page-lien",
+                "a.catalogue-reinit",
                 ".carte-accueil",
                 "a.carte-accueil-affiche",
                 "a.carte-accueil-titre",
+                "a.carte-catalogue-lien",
                 "a.lien-affiche",
                 "a.hero-poster",
                 "a.hero-bouton",
@@ -3231,6 +4674,7 @@ def injecter_gestion_favoris():
             const SVG_COEUR_PLEIN = __SVG_COEUR_PLEIN__;
             const SVG_COEUR_VIDE = __SVG_COEUR_VIDE__;
             const CATEGORIES_VALIDES = __CATEGORIES_VALIDES__;
+            const CATEGORIE_DEFAUT = __CATEGORIE_DEFAUT__;
             const MODE_NOEL_DISPONIBLE = __MODE_NOEL_DISPONIBLE__;
 
             function lireModeNoelActif() {
@@ -3240,6 +4684,10 @@ def injecter_gestion_favoris():
                 } catch (err) {
                     return false;
                 }
+            }
+
+            function categorieParDefautActive() {
+                return lireModeNoelActif() ? "noel" : CATEGORIE_DEFAUT;
             }
 
             function lireFavorisDepuisSearch(searchStr) {
@@ -3264,7 +4712,7 @@ def injecter_gestion_favoris():
                 const catAutorisee =
                     CATEGORIES_VALIDES.includes(catBrute) &&
                     (catBrute !== "noel" || lireModeNoelActif());
-                const categorie = catAutorisee ? catBrute : "incontournables";
+                const categorie = catAutorisee ? catBrute : categorieParDefautActive();
                 const pageNum = parseInt(params.get("page_cat") || "1", 10);
                 const page_cat = Number.isFinite(pageNum) && pageNum >= 1 ? pageNum : 1;
                 return {
@@ -3276,12 +4724,13 @@ def injecter_gestion_favoris():
 
             function construireSearchAvecEtat(searchStr, favoris, categorie, pageCat) {
                 const params = new URLSearchParams(searchStr || "");
+                const catDefaut = categorieParDefautActive();
                 if (favoris.length > 0) {
                     params.set("favoris", favoris.join(","));
                 } else {
                     params.delete("favoris");
                 }
-                if (categorie && categorie !== "incontournables") {
+                if (categorie && categorie !== catDefaut) {
                     params.set("categorie", categorie);
                 } else {
                     params.delete("categorie");
@@ -3353,8 +4802,8 @@ def injecter_gestion_favoris():
                 if (compteurPage) {
                     compteurPage.textContent =
                         nbFavoris <= 1
-                            ? nbFavoris + " film enregistré"
-                            : nbFavoris + " films enregistrés";
+                            ? nbFavoris + " film"
+                            : nbFavoris + " films";
                 }
             }
 
@@ -3449,6 +4898,9 @@ def injecter_gestion_favoris():
                             etat.favoris,
                             lien.getAttribute("data-id-imdb")
                         );
+                    } else if (lien.classList.contains("nav-logo")) {
+                        catCible = categorieParDefautActive();
+                        pageCible = 1;
                     }
 
                     const nouveauSearch = construireSearchAvecEtat(
@@ -3464,7 +4916,7 @@ def injecter_gestion_favoris():
             function appliquerEtatAuDom(etat) {
                 if (!etat) return;
                 if (etat.categorie === "noel" && !lireModeNoelActif()) {
-                    etat.categorie = "incontournables";
+                    etat.categorie = CATEGORIE_DEFAUT;
                     etat.page_cat = 1;
                 }
                 appliquerVueCategoriesDom(etat);
@@ -3494,7 +4946,9 @@ def injecter_gestion_favoris():
                     const estFavori = ensembleFavoris.has(idImdb);
                     mettreAJourCoeurDom(item, estFavori);
                     if (surMaListe) {
-                        const carte = item.closest(".carte-accueil");
+                        const carte = item.closest(
+                            ".carte-accueil, .grille-ma-liste-favoris > .carte-catalogue"
+                        );
                         if (carte) {
                             carte.classList.toggle("carte-retiree", !estFavori);
                         }
@@ -3511,6 +4965,7 @@ def injecter_gestion_favoris():
                 lireEtatDepuisUrl: lireEtatDepuisUrl,
                 appliquerEtatAuDom: appliquerEtatAuDom,
                 totalPagesPourCategorie: totalPagesPourCategorie,
+                categorieParDefautActive: categorieParDefautActive,
             };
 
             function surPopstate() {
@@ -3538,14 +4993,59 @@ def injecter_gestion_favoris():
             if (parentWin.__zesteFavorisNettoyage) {
                 parentWin.__zesteFavorisNettoyage();
             }
+
+            const zonePrincipale =
+                doc.querySelector('[data-testid="stMainBlockContainer"]') ||
+                doc.querySelector('[data-testid="stMain"]');
+            let observerDom = null;
+            let timerSyncDom = null;
+            let enCoursDeSyncDom = false;
+
+            function executerSyncSecurisee() {
+                if (enCoursDeSyncDom) return;
+                enCoursDeSyncDom = true;
+                if (observerDom) observerDom.disconnect();
+                try {
+                    if (MODE_NOEL_DISPONIBLE) {
+                        doc.documentElement.classList.toggle("zeste-noel-actif", lireModeNoelActif());
+                    }
+                    const etatCourant = parentWin.__zesteEtatNavigation || lireEtatDepuisUrl();
+                    appliquerEtatAuDom(etatCourant);
+                    doc.documentElement.classList.add("zeste-categories-pretes");
+                } finally {
+                    enCoursDeSyncDom = false;
+                    if (observerDom && zonePrincipale && zonePrincipale.isConnected) {
+                        observerDom.observe(zonePrincipale, { childList: true, subtree: true });
+                    }
+                }
+            }
+
+            function planifierSyncDom() {
+                if (enCoursDeSyncDom || timerSyncDom) return;
+                timerSyncDom = parentWin.setTimeout(function () {
+                    timerSyncDom = null;
+                    executerSyncSecurisee();
+                }, 150);
+            }
+
+            if (zonePrincipale && typeof MutationObserver !== "undefined") {
+                observerDom = new MutationObserver(planifierSyncDom);
+                observerDom.observe(zonePrincipale, { childList: true, subtree: true });
+            }
+
             doc.addEventListener("click", surClicCoeur, false);
             parentWin.addEventListener("popstate", surPopstate);
             parentWin.__zesteFavorisNettoyage = function () {
+                if (timerSyncDom) {
+                    parentWin.clearTimeout(timerSyncDom);
+                    timerSyncDom = null;
+                }
+                if (observerDom) observerDom.disconnect();
                 doc.removeEventListener("click", surClicCoeur, false);
                 parentWin.removeEventListener("popstate", surPopstate);
             };
 
-            appliquerEtatAuDom(parentWin.__zesteEtatNavigation);
+            executerSyncSecurisee();
         })();
         </script>
     """
@@ -3554,6 +5054,7 @@ def injecter_gestion_favoris():
         .replace("__SVG_COEUR_PLEIN__", json.dumps(SVG_COEUR_PLEIN))
         .replace("__SVG_COEUR_VIDE__", json.dumps(SVG_COEUR_VIDE))
         .replace("__CATEGORIES_VALIDES__", json.dumps(sorted(CATEGORIES_ACCUEIL_VALIDES)))
+        .replace("__CATEGORIE_DEFAUT__", json.dumps(CATEGORIE_ACCUEIL_DEFAUT))
         .replace("__MODE_NOEL_DISPONIBLE__", "true" if MODE_NOEL_DISPONIBLE else "false")
     )
     components.html(script_html, height=0)
@@ -3561,13 +5062,13 @@ def injecter_gestion_favoris():
 
 def injecter_navigation_categories():
     """Gère le changement de catégorie et de page d'accueil sans recharger ni perdre l'état."""
-    components.html(
-        """
+    script_html = """
         <script>
         (function () {
             const parentWin = window.parent;
             if (!parentWin) return;
             const doc = parentWin.document;
+            const CATEGORIE_DEFAUT = __CATEGORIE_DEFAUT__;
 
             function surClicNavigation(e) {
                 const lienCat =
@@ -3595,7 +5096,11 @@ def injecter_navigation_categories():
 
                 const etat = parentWin.__zesteEtatNavigation || sync.lireEtatDepuisUrl();
                 if (lienCat) {
-                    etat.categorie = lienCat.getAttribute("data-categorie") || "incontournables";
+                    const defautActif =
+                        sync.categorieParDefautActive
+                            ? sync.categorieParDefautActive()
+                            : CATEGORIE_DEFAUT;
+                    etat.categorie = lienCat.getAttribute("data-categorie") || defautActif;
                     etat.page_cat = 1;
                 } else {
                     const direction = lienPage.getAttribute("data-nav-page");
@@ -3628,9 +5133,556 @@ def injecter_navigation_categories():
             parentWin.__zesteTimerSync = parentWin.setTimeout(synchroniserApresRerun, 60);
         })();
         </script>
-        """,
-        height=0,
+        """.replace("__CATEGORIE_DEFAUT__", json.dumps(CATEGORIE_ACCUEIL_DEFAUT))
+    components.html(script_html, height=0)
+
+
+def injecter_defilement_catalogue(
+    films_restants,
+    nb_affiches,
+    nb_total,
+    scroll_haut=False,
+    ignorer_retour=False,
+):
+    """Gère le défilement continu du Catalogue (?n=), le bouton de secours et le retour depuis une fiche."""
+    script_html = """
+        <script>
+        (function () {
+            const parentWin = window.parent;
+            if (!parentWin) return;
+            const doc = parentWin.document;
+
+            const RESTANTS = __RESTANTS__;
+            const BASE_AFFICHE = __BASE_AFFICHE__;
+            const LOT_TAILLE = __LOT_TAILLE__;
+            const NB_TOTAL = __NB_TOTAL__;
+            const SVG_ORANGE = __SVG_ORANGE__;
+            const SVG_COEUR_VIDE = __SVG_COEUR_VIDE__;
+            const SVG_COEUR_PLEIN = __SVG_COEUR_PLEIN__;
+            const CATEGORIE_DEFAUT = __CATEGORIE_DEFAUT__;
+            const MAX_FAVORIS = __MAX_FAVORIS__;
+            const SCROLL_HAUT_PYTHON = __SCROLL_HAUT__;
+            const IGNORER_RETOUR_PYTHON = __IGNORER_RETOUR__;
+
+            const CLE_RETOUR = "zeste_catalogue_scroll_retour";
+            const CLE_HAUT = "zeste_catalogue_scroll_haut";
+
+            let nbAffiches = __NB_AFFICHES__;
+            let curseur = 0;
+            let enCoursDeChargement = false;
+            let observer = null;
+
+            function echappHtml(val) {
+                return String(val == null ? "" : val)
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#x27;");
+            }
+
+            function formaterNombre(val) {
+                return String(val).replace(/\\B(?=(\\d{3})+(?!\\d))/g, " ");
+            }
+
+            function lireSignatureCatalogue(searchStr) {
+                const p = new URLSearchParams(searchStr || parentWin.location.search || "");
+                return [
+                    p.get("origine") || "tous",
+                    p.get("epoques") || "",
+                    p.get("genres") || "",
+                    p.get("tri") || "pop",
+                    p.get("q") || "",
+                    p.get("n") || "",
+                ].join("|");
+            }
+
+            function lireScrollY() {
+                const candidats = [
+                    doc.querySelector('[data-testid="stMain"]'),
+                    doc.querySelector('[data-testid="stAppViewContainer"]'),
+                    doc.scrollingElement,
+                    doc.documentElement,
+                ];
+                for (const el of candidats) {
+                    if (el && el.scrollTop > 0) return el.scrollTop;
+                }
+                return parentWin.scrollY || 0;
+            }
+
+            function appliquerScrollY(y) {
+                const cible = Math.max(0, y);
+                const mainEl = doc.querySelector('[data-testid="stMain"]');
+                const appEl = doc.querySelector('[data-testid="stAppViewContainer"]');
+                if (mainEl && mainEl.scrollHeight > mainEl.clientHeight + 4) {
+                    mainEl.scrollTop = cible;
+                }
+                if (appEl && appEl.scrollHeight > appEl.clientHeight + 4) {
+                    appEl.scrollTop = cible;
+                }
+                parentWin.scrollTo(0, cible);
+            }
+
+            function peutDefilerVersY(y) {
+                const candidats = [
+                    doc.querySelector('[data-testid="stMain"]'),
+                    doc.querySelector('[data-testid="stAppViewContainer"]'),
+                    doc.scrollingElement,
+                    doc.documentElement,
+                ];
+                for (const el of candidats) {
+                    if (el && el.scrollHeight - el.clientHeight >= y - 20) return true;
+                }
+                return false;
+            }
+
+            function lireCategorieParDefaut() {
+                const sync = parentWin.__zesteSyncNavigation;
+                if (sync && sync.categorieParDefautActive) {
+                    return sync.categorieParDefautActive();
+                }
+                return CATEGORIE_DEFAUT;
+            }
+
+            function lireEtatCourant() {
+                const sync = parentWin.__zesteSyncNavigation;
+                if (parentWin.__zesteEtatNavigation) return parentWin.__zesteEtatNavigation;
+                if (sync && sync.lireEtatDepuisUrl) return sync.lireEtatDepuisUrl();
+                const params = new URLSearchParams(parentWin.location.search || "");
+                const favs = (params.get("favoris") || "")
+                    .split(",")
+                    .map(function (s) { return s.trim(); })
+                    .filter(Boolean)
+                    .slice(0, MAX_FAVORIS);
+                return {
+                    favoris: favs,
+                    categorie: params.get("categorie") || lireCategorieParDefaut(),
+                    page_cat: parseInt(params.get("page_cat") || "1", 10) || 1,
+                };
+            }
+
+            function construireLienInterne(filmId, favorisList, etat) {
+                const parts = [];
+                const catDefaut = lireCategorieParDefaut();
+                if (filmId) {
+                    parts.push("film=" + encodeURIComponent(filmId));
+                }
+                if (favorisList && favorisList.length > 0) {
+                    parts.push(
+                        "favoris=" +
+                        favorisList.slice(0, MAX_FAVORIS).map(encodeURIComponent).join(",")
+                    );
+                }
+                if (etat.categorie && etat.categorie !== catDefaut) {
+                    parts.push("categorie=" + encodeURIComponent(etat.categorie));
+                }
+                if (etat.page_cat && etat.page_cat > 1) {
+                    parts.push("page_cat=" + String(etat.page_cat));
+                }
+                return parts.length > 0 ? "?" + parts.join("&") : "?";
+            }
+
+            function creerCarteElement(item, etat, ensembleFavoris) {
+                const idImdb = item[0];
+                const titre = item[1];
+                const affiche = item[2];
+                const note = item[3];
+                const annee = item[4];
+                const duree = item[5];
+                const genres = item[6] || [];
+                const resume = item[7] || "";
+                const aBa = item[8] === 1;
+
+                const lienFilm = echappHtml(construireLienInterne(idImdb, etat.favoris, etat));
+                const titreHtml = echappHtml(titre);
+                const noteHtml = echappHtml(note);
+
+                const posterHtml = affiche
+                    ? '<img class="affiche-img" src="' + echappHtml(BASE_AFFICHE + affiche) +
+                      '" alt="Affiche du film" loading="lazy" decoding="async" data-titre="' +
+                      titreHtml + '" data-annee="' + echappHtml(annee) + '">'
+                    : '<span class="affiche-maison">' +
+                      '<span class="affiche-maison-marque">' + SVG_ORANGE +
+                      '<span>Zeste d&#x27;humour</span></span>' +
+                      '<span class="affiche-maison-titre">' + titreHtml + '</span>' +
+                      '<span class="affiche-maison-annee">' + echappHtml(annee) + '</span>' +
+                      '</span>';
+                const classeLien = affiche
+                    ? "carte-catalogue-lien affiche-chargement"
+                    : "carte-catalogue-lien";
+
+                const badgeBaHtml = aBa
+                    ? '<span class="carte-catalogue-badge-ba" title="Bande-annonce disponible" ' +
+                      'aria-label="Bande-annonce disponible">' +
+                      '<svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true">' +
+                      '<polygon points="7 5 19 12 7 19 7 5" fill="#FC7138"/></svg></span>'
+                    : '';
+
+                const morceauxMeta = [];
+                if (annee) morceauxMeta.push(annee);
+                if (duree) morceauxMeta.push(duree);
+                const prefixeMeta = morceauxMeta.length > 0
+                    ? echappHtml(morceauxMeta.join(" · ")) + " · "
+                    : "";
+                const metaApercuHtml =
+                    prefixeMeta + '<span class="carte-catalogue-etoile">★</span> <span>' + noteHtml + '</span>';
+
+                const pastillesHtml = genres
+                    .map(function (g) { return '<span class="pastille-genre">' + echappHtml(g) + '</span>'; })
+                    .join("");
+                const genresHtml = pastillesHtml
+                    ? '<span class="carte-catalogue-apercu-genres">' + pastillesHtml + '</span>'
+                    : '';
+
+                const estFavori = ensembleFavoris.has(idImdb);
+                const nouveauxFavoris = estFavori
+                    ? etat.favoris.filter(function (fid) { return fid !== idImdb; })
+                    : (etat.favoris.length < MAX_FAVORIS ? etat.favoris.concat([idImdb]) : etat.favoris.slice());
+                const urlCoeur = echappHtml(construireLienInterne(null, nouveauxFavoris, etat));
+                const infobulle = estFavori ? "Retirer de ma liste" : "Ajouter à ma liste";
+                const classeCoeur = estFavori ? "bouton-coeur est-favori" : "bouton-coeur";
+                const iconeCoeur = estFavori ? SVG_COEUR_PLEIN : SVG_COEUR_VIDE;
+
+                const carte = doc.createElement("div");
+                carte.className = "carte-catalogue";
+                carte.innerHTML =
+                    '<a class="' + classeLien + '" href="' + lienFilm + '" target="_self">' +
+                    posterHtml +
+                    badgeBaHtml +
+                    '<span class="carte-catalogue-voile"></span>' +
+                    '<span class="carte-catalogue-voile-apercu" aria-hidden="true"></span>' +
+                    '<span class="carte-catalogue-legende">' +
+                    '<span class="carte-catalogue-titre">' + titreHtml + '</span>' +
+                    '<span class="carte-catalogue-note"><span class="carte-catalogue-etoile">★</span><span>' + noteHtml + '</span></span>' +
+                    '</span>' +
+                    '<span class="carte-catalogue-apercu" aria-hidden="true">' +
+                    '<span class="carte-catalogue-titre">' + titreHtml + '</span>' +
+                    '<span class="carte-catalogue-apercu-meta">' + metaApercuHtml + '</span>' +
+                    genresHtml +
+                    '<span class="carte-catalogue-apercu-resume">' + echappHtml(resume) + '</span>' +
+                    '<span class="carte-catalogue-apercu-cta">Voir la fiche →</span>' +
+                    '</span>' +
+                    '</a>' +
+                    '<a class="' + classeCoeur + '" href="' + urlCoeur + '" target="_self" ' +
+                    'data-id-imdb="' + echappHtml(idImdb) + '" title="' + infobulle + '" aria-label="' + infobulle + '">' +
+                    '<span>' + iconeCoeur + '</span></a>';
+                return carte;
+            }
+
+            function mettreAJourCompteurDom() {
+                const compteur = doc.querySelector(".catalogue-compteur");
+                if (!compteur) return;
+                if (NB_TOTAL <= 0) {
+                    compteur.textContent = "0 film";
+                    return;
+                }
+                const totStr = formaterNombre(NB_TOTAL);
+                if (nbAffiches >= NB_TOTAL) {
+                    compteur.textContent = NB_TOTAL <= 1 ? totStr + " film" : totStr + " films";
+                    return;
+                }
+                const affStr = formaterNombre(nbAffiches);
+                compteur.textContent =
+                    nbAffiches <= 1
+                        ? affStr + " film affiché sur " + totStr
+                        : affStr + " films affichés sur " + totStr;
+            }
+
+            function mettreAJourUrlNombre() {
+                const params = new URLSearchParams(parentWin.location.search || "");
+                if (nbAffiches > LOT_TAILLE) {
+                    params.set("n", String(nbAffiches));
+                } else {
+                    params.delete("n");
+                }
+                const qs = params.toString().replace(/%2C/gi, ",");
+                const nouveauSearch = qs ? "?" + qs : "?";
+                const searchActuel = parentWin.location.search || "?";
+                if (nouveauSearch !== searchActuel) {
+                    const nouvelleUrl =
+                        parentWin.location.pathname +
+                        (nouveauSearch === "?" ? "" : nouveauSearch) +
+                        parentWin.location.hash;
+                    parentWin.history.replaceState(null, "", nouvelleUrl);
+                }
+            }
+
+            function mettreAJourControlesFin() {
+                const reste = curseur < RESTANTS.length;
+                const blocPlus = doc.querySelector(".catalogue-plus-conteneur");
+                if (blocPlus) blocPlus.hidden = !reste;
+                const sentinelle = doc.querySelector(".catalogue-sentinelle");
+                if (sentinelle) sentinelle.hidden = !reste;
+                if (!reste && observer) {
+                    observer.disconnect();
+                }
+            }
+
+            function chargerLotSuivant() {
+                if (enCoursDeChargement || curseur >= RESTANTS.length) return;
+                const grille = doc.querySelector(".grille-catalogue");
+                if (!grille) return;
+
+                enCoursDeChargement = true;
+                const debut = curseur;
+                const fin = Math.min(curseur + LOT_TAILLE, RESTANTS.length);
+                const etat = lireEtatCourant();
+                const ensembleFavoris = new Set(etat.favoris);
+
+                const fragment = doc.createDocumentFragment();
+                for (let i = debut; i < fin; i++) {
+                    fragment.appendChild(creerCarteElement(RESTANTS[i], etat, ensembleFavoris));
+                }
+
+                curseur = fin;
+                nbAffiches += (fin - debut);
+                grille.appendChild(fragment);
+                mettreAJourCompteurDom();
+                mettreAJourUrlNombre();
+                mettreAJourControlesFin();
+
+                parentWin.requestAnimationFrame(function () {
+                    enCoursDeChargement = false;
+                });
+            }
+
+            function demarrerObserver() {
+                if (curseur >= RESTANTS.length) return;
+                const sentinelle = doc.querySelector(".catalogue-sentinelle");
+                if (!sentinelle || typeof IntersectionObserver === "undefined") return;
+                if (observer) observer.disconnect();
+                observer = new IntersectionObserver(
+                    function (entrees) {
+                        for (const entree of entrees) {
+                            if (entree.isIntersecting) {
+                                chargerLotSuivant();
+                                break;
+                            }
+                        }
+                    },
+                    { root: null, rootMargin: "0px 0px 600px 0px", threshold: 0 }
+                );
+                observer.observe(sentinelle);
+            }
+
+            function obtenirConteneurScroll() {
+                const candidats = [
+                    doc.querySelector('[data-testid="stMain"]'),
+                    doc.querySelector('[data-testid="stAppViewContainer"]'),
+                    doc.scrollingElement,
+                    doc.documentElement,
+                ];
+                for (const el of candidats) {
+                    if (el && el.scrollTop > 0) return el;
+                }
+                for (const el of candidats) {
+                    if (el && el.scrollHeight > el.clientHeight + 4) return el;
+                }
+                return null;
+            }
+
+            function obtenirInfoBarreFiltres() {
+                const filtresEl = doc.querySelector(".st-key-catalogue_filtres");
+                if (!filtresEl || !filtresEl.isConnected) return null;
+                const navSticky = doc.querySelector(
+                    '[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > :has(.nav-logo)'
+                );
+                const navbar = doc.querySelector('[data-testid="stHorizontalBlock"]:has(.nav-logo)');
+                const stickyRect = navSticky ? navSticky.getBoundingClientRect() : null;
+                const navRect = navbar ? navbar.getBoundingClientRect() : null;
+                const navBottom = Math.max(
+                    stickyRect ? Math.max(0, stickyRect.bottom) : 0,
+                    navRect ? Math.max(0, navRect.bottom) : 0
+                );
+                const stickyH = stickyRect ? Math.max(0, stickyRect.height) : 0;
+                const navH = navRect ? Math.max(0, navRect.height) : 0;
+                const padTopSticky = navSticky
+                    ? (parseFloat(parentWin.getComputedStyle(navSticky).paddingTop) || 0)
+                    : 0;
+                const filtresRect = filtresEl.getBoundingClientRect();
+                const viewportH = parentWin.innerHeight || doc.documentElement.clientHeight || 720;
+                const visible = filtresRect.bottom > navBottom + 4 && filtresRect.top < viewportH;
+                const margeSousNav = Math.max(stickyH, navH + padTopSticky) + 12;
+                return {
+                    filtresEl: filtresEl,
+                    filtresRect: filtresRect,
+                    margeSousNav: margeSousNav,
+                    visible: visible,
+                };
+            }
+
+            function surClicDocument(e) {
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                const cible = e.target && e.target.closest ? e.target : null;
+                if (!cible) return;
+
+                const btnPlus = cible.closest(".catalogue-bouton-plus");
+                if (btnPlus) {
+                    chargerLotSuivant();
+                    return;
+                }
+
+                const lienReinit = cible.closest("a.catalogue-reinit");
+                if (lienReinit) {
+                    try {
+                        const info = obtenirInfoBarreFiltres();
+                        if (info && info.visible) {
+                            parentWin.sessionStorage.removeItem(CLE_HAUT);
+                            parentWin.sessionStorage.setItem(
+                                CLE_RETOUR,
+                                JSON.stringify({
+                                    sig: lireSignatureCatalogue(lienReinit.search || ""),
+                                    y: lireScrollY(),
+                                })
+                            );
+                        } else {
+                            parentWin.sessionStorage.setItem(CLE_HAUT, "1");
+                            parentWin.sessionStorage.removeItem(CLE_RETOUR);
+                        }
+                    } catch (err) {}
+                    return;
+                }
+
+                const lienCarte = cible.closest("a.carte-catalogue-lien");
+                if (lienCarte) {
+                    try {
+                        parentWin.sessionStorage.setItem(
+                            CLE_RETOUR,
+                            JSON.stringify({ sig: lireSignatureCatalogue(), y: lireScrollY() })
+                        );
+                    } catch (err) {}
+                }
+            }
+
+            if (parentWin.__zesteCatalogueDefilementNettoyage) {
+                parentWin.__zesteCatalogueDefilementNettoyage();
+            }
+            doc.addEventListener("click", surClicDocument, false);
+            parentWin.__zesteCatalogueDefilementNettoyage = function () {
+                if (observer) observer.disconnect();
+                doc.removeEventListener("click", surClicDocument, false);
+            };
+
+            let doitScrollHaut = SCROLL_HAUT_PYTHON;
+            try {
+                if (parentWin.sessionStorage.getItem(CLE_HAUT) === "1") {
+                    doitScrollHaut = true;
+                    parentWin.sessionStorage.removeItem(CLE_HAUT);
+                }
+            } catch (err) {}
+
+            const mediaReduit = parentWin.matchMedia("(prefers-reduced-motion: reduce)");
+
+            if (doitScrollHaut) {
+                try {
+                    parentWin.sessionStorage.removeItem(CLE_RETOUR);
+                } catch (err) {}
+                let essaisHaut = 0;
+                function defilerVersFiltresSiMasques() {
+                    const info = obtenirInfoBarreFiltres();
+                    if (info) {
+                        if (!info.visible) {
+                            const conteneur = obtenirConteneurScroll();
+                            const curY = conteneur
+                                ? conteneur.scrollTop
+                                : (parentWin.scrollY || doc.documentElement.scrollTop || 0);
+                            const cibleY = Math.max(
+                                0,
+                                Math.round(curY + info.filtresRect.top - info.margeSousNav)
+                            );
+                            if (Math.abs(cibleY - curY) > 2) {
+                                const comportement = mediaReduit.matches ? "auto" : "smooth";
+                                if (conteneur) {
+                                    conteneur.scrollTo({ top: cibleY, behavior: comportement });
+                                } else {
+                                    parentWin.scrollTo({ top: cibleY, behavior: comportement });
+                                }
+                            }
+                        }
+                        demarrerObserver();
+                        return;
+                    }
+                    essaisHaut += 1;
+                    if (essaisHaut < 20) {
+                        parentWin.requestAnimationFrame(defilerVersFiltresSiMasques);
+                    } else {
+                        demarrerObserver();
+                    }
+                }
+                parentWin.requestAnimationFrame(defilerVersFiltresSiMasques);
+                return;
+            }
+
+            if (IGNORER_RETOUR_PYTHON) {
+                try {
+                    parentWin.sessionStorage.removeItem(CLE_RETOUR);
+                } catch (err) {}
+                parentWin.requestAnimationFrame(demarrerObserver);
+                return;
+            }
+
+            let retourSauve = null;
+            try {
+                const brut = parentWin.sessionStorage.getItem(CLE_RETOUR);
+                if (brut) {
+                    const parse = JSON.parse(brut);
+                    if (
+                        parse &&
+                        parse.sig === lireSignatureCatalogue() &&
+                        Number.isFinite(parse.y) &&
+                        parse.y > 0
+                    ) {
+                        retourSauve = parse.y;
+                    }
+                    parentWin.sessionStorage.removeItem(CLE_RETOUR);
+                }
+            } catch (err) {}
+
+            if (retourSauve !== null) {
+                let essaisRetour = 0;
+                function restaurerPosition() {
+                    const grille = doc.querySelector(".grille-catalogue");
+                    if (grille && grille.isConnected && peutDefilerVersY(retourSauve)) {
+                        appliquerScrollY(retourSauve);
+                        parentWin.requestAnimationFrame(demarrerObserver);
+                        return;
+                    }
+                    essaisRetour += 1;
+                    if (essaisRetour < 25) {
+                        parentWin.requestAnimationFrame(restaurerPosition);
+                    } else {
+                        if (grille && grille.isConnected) {
+                            appliquerScrollY(retourSauve);
+                        }
+                        demarrerObserver();
+                    }
+                }
+                parentWin.requestAnimationFrame(restaurerPosition);
+                return;
+            }
+
+            parentWin.requestAnimationFrame(demarrerObserver);
+        })();
+        </script>
+        """
+    script_html = (
+        script_html.replace(
+            "__RESTANTS__",
+            json.dumps(films_restants, ensure_ascii=False).replace("</", "<\\/"),
+        )
+        .replace("__BASE_AFFICHE__", json.dumps(URL_BASE_AFFICHE))
+        .replace("__LOT_TAILLE__", str(FILMS_PAR_LOT_CATALOGUE))
+        .replace("__NB_AFFICHES__", str(int(nb_affiches)))
+        .replace("__NB_TOTAL__", str(int(nb_total)))
+        .replace("__SVG_ORANGE__", json.dumps(SVG_ORANGE).replace("</", "<\\/"))
+        .replace("__SVG_COEUR_VIDE__", json.dumps(SVG_COEUR_VIDE).replace("</", "<\\/"))
+        .replace("__SVG_COEUR_PLEIN__", json.dumps(SVG_COEUR_PLEIN).replace("</", "<\\/"))
+        .replace("__CATEGORIE_DEFAUT__", json.dumps(CATEGORIE_ACCUEIL_DEFAUT))
+        .replace("__MAX_FAVORIS__", str(MAX_FAVORIS))
+        .replace("__SCROLL_HAUT__", "true" if scroll_haut else "false")
+        .replace("__IGNORER_RETOUR__", "true" if ignorer_retour else "false")
     )
+    components.html(script_html, height=0)
 
 
 def injecter_lecteur_bande_annonce():
@@ -3829,6 +5881,521 @@ def injecter_lecteur_bande_annonce():
     components.html(script_html, height=0)
 
 
+def injecter_animations_cinema():
+    """Anime les poussières dans le faisceau du bandeau et met en pause les effets si besoin."""
+    components.html(
+        """
+        <script>
+        (function () {
+            const parentWin = window.parent;
+            if (!parentWin) return;
+            const doc = parentWin.document;
+            const MEDIA_REDUIT = parentWin.matchMedia("(prefers-reduced-motion: reduce)");
+            const NB_GRAINS = 40;
+
+            let animationId = null;
+            let observer = null;
+            let canvasActif = null;
+            let largeur = 0;
+            let hauteur = 0;
+            let grains = [];
+
+            function creerGrains() {
+                grains = [];
+                for (let i = 0; i < NB_GRAINS; i++) {
+                    grains.push({
+                        t: 0.04 + Math.random() * 0.94,
+                        u: (Math.random() * 2 - 1) * 0.86,
+                        vt: (Math.random() - 0.35) * 0.00042,
+                        vu: (Math.random() - 0.5) * 0.00065,
+                        phase: Math.random() * Math.PI * 2,
+                        freq: 0.008 + Math.random() * 0.014,
+                        ampU: 0.0004 + Math.random() * 0.0006,
+                        r: 0.55 + Math.random() * 0.7,
+                        opacite: 0.25 + Math.random() * 0.55,
+                    });
+                }
+            }
+
+            function obtenirCanvas() {
+                return doc.querySelector(".hero-poussiere-canvas");
+            }
+
+            function redimensionnerCanvas(canvas) {
+                if (!canvas || !canvas.parentElement) return false;
+                const rect = canvas.parentElement.getBoundingClientRect();
+                const w = Math.max(1, Math.floor(rect.width));
+                const h = Math.max(1, Math.floor(rect.height));
+                if (w === largeur && h === hauteur && canvasActif === canvas) {
+                    return true;
+                }
+                const dpr = Math.min(parentWin.devicePixelRatio || 1, 2);
+                largeur = w;
+                hauteur = h;
+                canvas.width = Math.floor(w * dpr);
+                canvas.height = Math.floor(h * dpr);
+                const ctx = canvas.getContext("2d");
+                if (ctx) {
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+                canvasActif = canvas;
+                return true;
+            }
+
+            function synchroniserEtatsCss() {
+                const videoOuverte = Boolean(doc.querySelector(".lecteur-ba-calque:not([hidden])"));
+                doc.documentElement.classList.toggle("zeste-video-ouverte", videoOuverte);
+                doc.documentElement.classList.toggle("zeste-onglet-cache", Boolean(doc.hidden));
+                return videoOuverte;
+            }
+
+            function doitAnimer() {
+                const videoOuverte = synchroniserEtatsCss();
+                if (doc.documentElement.classList.contains("zeste-noel-actif")) return false;
+                if (MEDIA_REDUIT.matches) return false;
+                if (doc.hidden || videoOuverte) return false;
+                return Boolean(obtenirCanvas());
+            }
+
+            function arreterBoucle(effacer) {
+                if (animationId !== null) {
+                    parentWin.cancelAnimationFrame(animationId);
+                    animationId = null;
+                }
+                if (effacer) {
+                    const canvas = canvasActif || obtenirCanvas();
+                    if (canvas) {
+                        const ctx = canvas.getContext("2d");
+                        if (ctx) ctx.clearRect(0, 0, largeur || canvas.width, hauteur || canvas.height);
+                    }
+                }
+            }
+
+            function bouclePoussiere() {
+                if (!doitAnimer()) {
+                    arreterBoucle(doc.documentElement.classList.contains("zeste-noel-actif") || MEDIA_REDUIT.matches);
+                    return;
+                }
+                const canvas = obtenirCanvas();
+                if (!canvas || !redimensionnerCanvas(canvas)) {
+                    arreterBoucle(false);
+                    return;
+                }
+                const ctx = canvas.getContext("2d");
+                if (!ctx) return;
+
+                ctx.clearRect(0, 0, largeur, hauteur);
+
+                for (let i = 0; i < grains.length; i++) {
+                    const g = grains[i];
+                    g.phase += g.freq;
+                    g.t += g.vt;
+                    g.u += g.vu + Math.sin(g.phase) * g.ampU;
+
+                    if (g.t < 0.03) g.t = 0.96;
+                    if (g.t > 0.97) g.t = 0.04;
+                    if (g.u < -0.88) {
+                        g.u = -0.88;
+                        g.vu = Math.abs(g.vu);
+                    } else if (g.u > 0.88) {
+                        g.u = 0.88;
+                        g.vu = -Math.abs(g.vu);
+                    }
+
+                    const xGauche = (0.815 + (0.31 - 0.815) * g.t) * largeur;
+                    const xDroite = (0.885 + (0.67 - 0.885) * g.t) * largeur;
+                    const x = 0.5 * (xGauche + xDroite) + 0.5 * (xDroite - xGauche) * g.u;
+                    const y = g.t * hauteur;
+
+                    const facteurBord = Math.max(0, 1 - Math.pow(Math.abs(g.u), 2.3));
+                    const facteurBas = Math.min(1, (1 - g.t) * 3.4 + 0.25);
+                    const alpha = g.opacite * facteurBord * facteurBas;
+                    if (alpha <= 0.02) continue;
+
+                    ctx.beginPath();
+                    ctx.arc(x, y, g.r, 0, Math.PI * 2);
+                    ctx.fillStyle = "rgba(255, 245, 228, " + alpha.toFixed(2) + ")";
+                    ctx.fill();
+                }
+
+                animationId = parentWin.requestAnimationFrame(bouclePoussiere);
+            }
+
+            function synchroniserAnimation() {
+                if (doitAnimer()) {
+                    const canvas = obtenirCanvas();
+                    if (canvas) redimensionnerCanvas(canvas);
+                    if (grains.length === 0) creerGrains();
+                    if (animationId === null) {
+                        animationId = parentWin.requestAnimationFrame(bouclePoussiere);
+                    }
+                } else {
+                    arreterBoucle(doc.documentElement.classList.contains("zeste-noel-actif") || MEDIA_REDUIT.matches);
+                }
+            }
+
+            function surResize() {
+                const canvas = obtenirCanvas();
+                if (canvas) {
+                    canvasActif = null;
+                    redimensionnerCanvas(canvas);
+                }
+            }
+
+            if (parentWin.__zesteAnimationsCinemaNettoyage) {
+                parentWin.__zesteAnimationsCinemaNettoyage();
+            }
+
+            doc.addEventListener("visibilitychange", synchroniserAnimation);
+            parentWin.addEventListener("resize", surResize);
+            if (MEDIA_REDUIT.addEventListener) {
+                MEDIA_REDUIT.addEventListener("change", synchroniserAnimation);
+            }
+
+            if (typeof MutationObserver !== "undefined") {
+                observer = new MutationObserver(synchroniserAnimation);
+                observer.observe(doc.documentElement, {
+                    attributes: true,
+                    attributeFilter: ["class"],
+                });
+                observer.observe(doc.body, {
+                    childList: true,
+                    subtree: true,
+                    attributes: true,
+                    attributeFilter: ["hidden"],
+                });
+            }
+
+            parentWin.__zesteAnimationsCinemaNettoyage = function () {
+                arreterBoucle(true);
+                if (observer) observer.disconnect();
+                doc.removeEventListener("visibilitychange", synchroniserAnimation);
+                parentWin.removeEventListener("resize", surResize);
+                if (MEDIA_REDUIT.removeEventListener) {
+                    MEDIA_REDUIT.removeEventListener("change", synchroniserAnimation);
+                }
+            };
+
+            synchroniserAnimation();
+        })();
+        </script>
+        """,
+        height=0,
+    )
+
+
+def injecter_panneau_ma_liste():
+    """Gère l'ouverture/fermeture sans rechargement du panneau de recommandations par favori."""
+    components.html(
+        """
+        <script>
+        (function () {
+            const parentWin = window.parent;
+            if (!parentWin) return;
+            const doc = parentWin.document;
+
+            let favOuvertId = null;
+            let lotActif = null;
+            let cacheOrigineId = null;
+            let resizeRaf = null;
+
+            function obtenirGrille() {
+                return doc.querySelector(".grille-ma-liste-favoris");
+            }
+
+            function obtenirPanneau() {
+                return doc.getElementById("zeste-ma-liste-panneau-reco");
+            }
+
+            function trouverParAttribut(selecteur, attr, valeur) {
+                const liste = doc.querySelectorAll(selecteur);
+                for (const el of liste) {
+                    if (el.getAttribute(attr) === valeur) return el;
+                }
+                return null;
+            }
+
+            function remettreLotDansCache() {
+                if (lotActif && cacheOrigineId) {
+                    const cache = trouverParAttribut(
+                        ".ma-liste-recos-cache",
+                        "data-fav-id",
+                        cacheOrigineId
+                    );
+                    if (cache) {
+                        cache.appendChild(lotActif);
+                    }
+                }
+                lotActif = null;
+                cacheOrigineId = null;
+            }
+
+            function nettoyerEtatBoutons() {
+                const ouverts = doc.querySelectorAll(".grille-ma-liste-favoris .carte-catalogue.est-ouvert");
+                for (const carte of ouverts) {
+                    carte.classList.remove("est-ouvert");
+                }
+                const btns = doc.querySelectorAll(".carte-fav-reco-btn[aria-expanded='true']");
+                for (const btn of btns) {
+                    btn.setAttribute("aria-expanded", "false");
+                }
+            }
+
+            function calculerNbColonnes(grille) {
+                const style = parentWin.getComputedStyle(grille);
+                const pistes = (style.gridTemplateColumns || "").trim().split(/\\s+/).filter(Boolean);
+                return Math.max(1, pistes.length || 1);
+            }
+
+            function positionnerPanneauPourCarte(carte) {
+                const grille = obtenirGrille();
+                const panneau = obtenirPanneau();
+                if (!grille || !panneau || !carte || !carte.isConnected) return;
+
+                const cartes = Array.from(grille.querySelectorAll(":scope > .carte-catalogue"));
+                const idx = cartes.indexOf(carte);
+                if (idx < 0) return;
+
+                const cols = calculerNbColonnes(grille);
+                const finIdx = Math.min(cartes.length - 1, (Math.floor(idx / cols) + 1) * cols - 1);
+                const carteFin = cartes[finIdx];
+                if (carteFin && carteFin.nextElementSibling !== panneau) {
+                    carteFin.after(panneau);
+                }
+
+                const grilleRect = grille.getBoundingClientRect();
+                const carteRect = carte.getBoundingClientRect();
+                const maxFleche = Math.max(28, grilleRect.width - 28);
+                const centreX = carteRect.left + carteRect.width / 2 - grilleRect.left;
+                const flecheX = Math.min(Math.max(28, centreX), maxFleche);
+                panneau.style.setProperty("--fleche-x", Math.round(flecheX) + "px");
+            }
+
+            function fermerPanneau(rendreFocus) {
+                const idPrecedent = favOuvertId;
+                const panneau = obtenirPanneau();
+                if (panneau) {
+                    panneau.hidden = true;
+                }
+                remettreLotDansCache();
+                nettoyerEtatBoutons();
+                favOuvertId = null;
+
+                if (rendreFocus && idPrecedent) {
+                    const btn = trouverParAttribut(
+                        ".carte-fav-reco-btn",
+                        "data-fav-reco-id",
+                        idPrecedent
+                    );
+                    if (btn && btn.isConnected) {
+                        btn.focus();
+                    }
+                }
+            }
+
+            function ouvrirPanneau(favId) {
+                const grille = obtenirGrille();
+                const panneau = obtenirPanneau();
+                if (!grille || !panneau || !favId) return;
+
+                if (favOuvertId === favId && !panneau.hidden) {
+                    fermerPanneau(true);
+                    return;
+                }
+
+                const btn = trouverParAttribut(".carte-fav-reco-btn", "data-fav-reco-id", favId);
+                const carte = btn ? btn.closest(".carte-catalogue") : null;
+                const cache = trouverParAttribut(".ma-liste-recos-cache", "data-fav-id", favId);
+                const lot = cache ? cache.querySelector(".ma-liste-panneau-grille") : null;
+                const corps = panneau.querySelector(".ma-liste-panneau-corps");
+                const nomEl = panneau.querySelector(".ma-liste-panneau-nom");
+                if (!carte || !lot || !corps) return;
+
+                panneau.hidden = true;
+                remettreLotDansCache();
+                nettoyerEtatBoutons();
+
+                if (nomEl) {
+                    nomEl.textContent = cache.getAttribute("data-fav-titre") || "";
+                }
+                corps.innerHTML = "";
+                corps.appendChild(lot);
+                lotActif = lot;
+                cacheOrigineId = favId;
+                favOuvertId = favId;
+
+                carte.classList.add("est-ouvert");
+                btn.setAttribute("aria-expanded", "true");
+
+                positionnerPanneauPourCarte(carte);
+                void panneau.offsetWidth;
+                panneau.hidden = false;
+                positionnerPanneauPourCarte(carte);
+            }
+
+            function surClicPanneau(e) {
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                const cible = e.target && e.target.closest ? e.target : null;
+                if (!cible) return;
+
+                const btnReco = cible.closest(".carte-fav-reco-btn");
+                if (btnReco) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    ouvrirPanneau(btnReco.getAttribute("data-fav-reco-id"));
+                    return;
+                }
+
+                const btnFermer = cible.closest(".ma-liste-panneau-fermer");
+                if (btnFermer) {
+                    e.preventDefault();
+                    fermerPanneau(true);
+                }
+            }
+
+            function surResizePanneau() {
+                if (!favOuvertId) return;
+                if (resizeRaf !== null) {
+                    parentWin.cancelAnimationFrame(resizeRaf);
+                }
+                resizeRaf = parentWin.requestAnimationFrame(function () {
+                    resizeRaf = null;
+                    const panneau = obtenirPanneau();
+                    if (!panneau || panneau.hidden || !favOuvertId) return;
+                    const btn = trouverParAttribut(
+                        ".carte-fav-reco-btn",
+                        "data-fav-reco-id",
+                        favOuvertId
+                    );
+                    const carte = btn ? btn.closest(".carte-catalogue") : null;
+                    if (carte) {
+                        positionnerPanneauPourCarte(carte);
+                    }
+                });
+            }
+
+            if (parentWin.__zesteMaListePanneauNettoyage) {
+                parentWin.__zesteMaListePanneauNettoyage();
+            }
+            doc.addEventListener("click", surClicPanneau, false);
+            parentWin.addEventListener("resize", surResizePanneau);
+            parentWin.__zesteMaListePanneauNettoyage = function () {
+                if (resizeRaf !== null) {
+                    parentWin.cancelAnimationFrame(resizeRaf);
+                    resizeRaf = null;
+                }
+                doc.removeEventListener("click", surClicPanneau, false);
+                parentWin.removeEventListener("resize", surResizePanneau);
+            };
+        })();
+        </script>
+        """,
+        height=0,
+    )
+
+
+def injecter_chargement_affiches():
+    """Gère le reflet skeleton, l'apparition en fondu (250 ms) et le secours si image en erreur."""
+    script_html = """
+        <script>
+        (function () {
+            const parentWin = window.parent;
+            if (!parentWin) return;
+            const doc = parentWin.document;
+            const SVG_ORANGE = __SVG_ORANGE__;
+
+            function creerAfficheMaisonEl(titre, annee) {
+                const wrap = doc.createElement("span");
+                wrap.className = "affiche-maison";
+
+                const marque = doc.createElement("span");
+                marque.className = "affiche-maison-marque";
+                marque.innerHTML = SVG_ORANGE;
+                const nom = doc.createElement("span");
+                nom.textContent = "Zeste d'humour";
+                marque.appendChild(nom);
+
+                const titreEl = doc.createElement("span");
+                titreEl.className = "affiche-maison-titre";
+                titreEl.textContent = titre || "";
+
+                const anneeEl = doc.createElement("span");
+                anneeEl.className = "affiche-maison-annee";
+                anneeEl.textContent = annee || "";
+
+                wrap.appendChild(marque);
+                wrap.appendChild(titreEl);
+                wrap.appendChild(anneeEl);
+                return wrap;
+            }
+
+            function preparerImage(img) {
+                if (!img || img.getAttribute("data-skel-lie") === "1") return;
+                img.setAttribute("data-skel-lie", "1");
+
+                const conteneur = img.closest(
+                    ".affiche-chargement, a.hero-poster, .hero-poster-fiche, a.carte-accueil-affiche, a.carte-catalogue-lien"
+                );
+
+                function marquerChargee() {
+                    if (conteneur) conteneur.classList.remove("affiche-chargement");
+                    img.classList.add("est-chargee");
+                }
+
+                function marquerErreur() {
+                    if (conteneur) conteneur.classList.remove("affiche-chargement");
+                    if (!img.isConnected) return;
+                    const maison = creerAfficheMaisonEl(
+                        img.getAttribute("data-titre") || "",
+                        img.getAttribute("data-annee") || ""
+                    );
+                    img.replaceWith(maison);
+                }
+
+                if (img.complete) {
+                    if (img.naturalWidth > 0) {
+                        marquerChargee();
+                    } else {
+                        marquerErreur();
+                    }
+                    return;
+                }
+
+                if (conteneur) conteneur.classList.add("affiche-chargement");
+                img.addEventListener("load", marquerChargee, { once: true });
+                img.addEventListener("error", marquerErreur, { once: true });
+            }
+
+            function analyserTout() {
+                const imgs = doc.querySelectorAll("img.affiche-img:not([data-skel-lie])");
+                for (const img of imgs) {
+                    preparerImage(img);
+                }
+            }
+
+            if (parentWin.__zesteAffichesNettoyage) {
+                parentWin.__zesteAffichesNettoyage();
+            }
+
+            const racine =
+                doc.querySelector('[data-testid="stMainBlockContainer"]') || doc.body;
+            let observer = null;
+            if (racine && typeof MutationObserver !== "undefined") {
+                observer = new MutationObserver(analyserTout);
+                observer.observe(racine, { childList: true, subtree: true });
+            }
+
+            parentWin.__zesteAffichesNettoyage = function () {
+                if (observer) observer.disconnect();
+            };
+
+            analyserTout();
+        })();
+        </script>
+        """.replace("__SVG_ORANGE__", json.dumps(SVG_ORANGE).replace("</", "<\\/"))
+    components.html(script_html, height=0)
+
+
 def injecter_mode_noel():
     """Injecte le déclencheur secret et la neige du mode Noël côté navigateur."""
     components.html(
@@ -3986,11 +6553,242 @@ def injecter_mode_noel():
                 navbar.appendChild(guirlande);
             }
 
+            function assurerNeigeSol() {
+                if (doc.getElementById("zeste-noel-sol")) return;
+
+                const sol = doc.createElement("div");
+                sol.id = "zeste-noel-sol";
+                sol.className = "noel-neige-sol";
+                sol.setAttribute("aria-hidden", "true");
+
+                const svgSol = creerSvgNoel("svg", {
+                    class: "noel-neige-sol-svg",
+                    viewBox: "0 0 1440 50",
+                    preserveAspectRatio: "none",
+                });
+                svgSol.appendChild(
+                    creerSvgNoel("path", {
+                        d: "M0,18 C160,6 320,24 540,14 C750,5 940,23 1160,12 C1310,6 1390,17 1440,11 L1440,50 L0,50 Z",
+                        fill: "#EDE7DE",
+                    })
+                );
+                svgSol.appendChild(
+                    creerSvgNoel("path", {
+                        d: "M0,33 C220,26 420,39 690,30 C930,23 1170,38 1440,29 L1440,50 L0,50 Z",
+                        fill: "#D9D1C6",
+                    })
+                );
+                svgSol.appendChild(
+                    creerSvgNoel("path", {
+                        d: "M0,18 C160,6 320,24 540,14 C750,5 940,23 1160,12 C1310,6 1390,17 1440,11",
+                        fill: "none",
+                        stroke: "#FFFFFF",
+                        "stroke-width": "2.2",
+                        "stroke-opacity": "0.92",
+                        "vector-effect": "non-scaling-stroke",
+                    })
+                );
+                sol.appendChild(svgSol);
+
+                const paillettes = [
+                    [6, 36, 2.5, 0.75], [14, 22, 3, 0.65], [22, 46, 2, 0.85], [31, 28, 2.5, 0.7],
+                    [39, 48, 3, 0.8], [48, 24, 2, 0.65], [56, 44, 2.5, 0.85], [64, 30, 3, 0.7],
+                    [73, 47, 2, 0.8], [81, 20, 2.5, 0.65], [89, 42, 3, 0.85], [95, 28, 2, 0.75],
+                ];
+                for (let i = 0; i < paillettes.length; i++) {
+                    const p = doc.createElement("span");
+                    p.className = "noel-neige-paillette";
+                    p.style.left = paillettes[i][0] + "%";
+                    p.style.bottom = paillettes[i][1] + "%";
+                    p.style.width = paillettes[i][2] + "px";
+                    p.style.height = paillettes[i][2] + "px";
+                    p.style.opacity = String(paillettes[i][3]);
+                    sol.appendChild(p);
+                }
+
+                doc.body.appendChild(sol);
+            }
+
+            function assurerBonhommeNoel() {
+                if (doc.getElementById("zeste-noel-bonhomme")) return;
+
+                const enveloppe = doc.createElement("div");
+                enveloppe.id = "zeste-noel-bonhomme";
+                enveloppe.className = "noel-bonhomme";
+                enveloppe.setAttribute("aria-hidden", "true");
+
+                const svg = creerSvgNoel("svg", {
+                    class: "noel-bonhomme-svg",
+                    viewBox: "0 0 110 158",
+                    width: "97",
+                    height: "140",
+                });
+
+                const defs = creerSvgNoel("defs", {});
+                const grad = creerSvgNoel("radialGradient", {
+                    id: "zeste-bonhomme-boule",
+                    cx: "62%",
+                    cy: "32%",
+                    r: "68%",
+                });
+                const stops = [
+                    ["0%", "#FAF7F1"],
+                    ["65%", "#EDE7DE"],
+                    ["100%", "#D6CEC2"],
+                ];
+                for (let s = 0; s < stops.length; s++) {
+                    grad.appendChild(
+                        creerSvgNoel("stop", { offset: stops[s][0], "stop-color": stops[s][1] })
+                    );
+                }
+                defs.appendChild(grad);
+                svg.appendChild(defs);
+
+                // Ombre douce au sol
+                svg.appendChild(
+                    creerSvgNoel("ellipse", {
+                        cx: "55", cy: "149", rx: "28", ry: "5",
+                        fill: "#B5ABA0", opacity: "0.55",
+                    })
+                );
+
+                // Bras en branches
+                const branches = [
+                    ["M38 83 L16 68", "2.5"],
+                    ["M25 74 L19 64", "1.7"],
+                    ["M22 72 L13 74", "1.6"],
+                    ["M72 82 L94 69", "2.5"],
+                    ["M84 75 L91 65", "1.7"],
+                    ["M87 73 L96 76", "1.6"],
+                ];
+                for (let b = 0; b < branches.length; b++) {
+                    svg.appendChild(
+                        creerSvgNoel("path", {
+                            d: branches[b][0],
+                            fill: "none",
+                            stroke: "#5C4030",
+                            "stroke-width": branches[b][1],
+                            "stroke-linecap": "round",
+                        })
+                    );
+                }
+
+                // 3 boules crème avec ombre douce
+                const boules = [
+                    ["55", "122", "27"],
+                    ["55", "83", "19"],
+                    ["56", "52", "13.5"],
+                ];
+                for (let k = 0; k < boules.length; k++) {
+                    svg.appendChild(
+                        creerSvgNoel("circle", {
+                            cx: boules[k][0],
+                            cy: boules[k][1],
+                            r: boules[k][2],
+                            fill: "url(#zeste-bonhomme-boule)",
+                            stroke: "#CFC6B8",
+                            "stroke-width": "0.6",
+                        })
+                    );
+                }
+
+                // 3 boutons brun foncé (légèrement tournés vers le centre)
+                const boutonsY = ["77", "85", "93"];
+                for (let btn = 0; btn < boutonsY.length; btn++) {
+                    svg.appendChild(
+                        creerSvgNoel("circle", {
+                            cx: "58",
+                            cy: boutonsY[btn],
+                            r: "1.9",
+                            fill: "#3D2D23",
+                        })
+                    );
+                }
+
+                // Écharpe rouge #B8322A
+                svg.appendChild(
+                    creerSvgNoel("path", {
+                        d: "M56 67 L62 67 L63 79 L57 79 Z",
+                        fill: "#92251F",
+                    })
+                );
+                svg.appendChild(
+                    creerSvgNoel("path", {
+                        d: "M43 62 Q56 66 69 62 L69 68 Q56 72 43 68 Z",
+                        fill: "#B8322A",
+                    })
+                );
+                svg.appendChild(
+                    creerSvgNoel("path", {
+                        d: "M59 66 L67 66 L70 84 L63 85 L60 72 Z",
+                        fill: "#B8322A",
+                    })
+                );
+
+                // Yeux, sourire brun foncé et nez carotte #FC7138
+                const yeuxX = ["53", "61.5"];
+                for (let y = 0; y < yeuxX.length; y++) {
+                    svg.appendChild(
+                        creerSvgNoel("circle", {
+                            cx: yeuxX[y], cy: "48.5", r: "1.45", fill: "#3D2D23",
+                        })
+                    );
+                }
+                const sourire = [
+                    ["52", "56.5"], ["55.2", "57.8"], ["58.8", "57.8"], ["62", "56.5"],
+                ];
+                for (let sm = 0; sm < sourire.length; sm++) {
+                    svg.appendChild(
+                        creerSvgNoel("circle", {
+                            cx: sourire[sm][0], cy: sourire[sm][1], r: "0.95", fill: "#3D2D23",
+                        })
+                    );
+                }
+                svg.appendChild(
+                    creerSvgNoel("polygon", {
+                        points: "57.5,51 73,53.5 57.5,55.5",
+                        fill: "#FC7138",
+                    })
+                );
+
+                // Bonnet vert canard #008575 avec bordure et pompon crème
+                svg.appendChild(
+                    creerSvgNoel("path", {
+                        d: "M42 42 C42 29 50 25 56 25 C63 25 70 29 70 42 Z",
+                        fill: "#008575",
+                    })
+                );
+                svg.appendChild(
+                    creerSvgNoel("path", {
+                        d: "M42 42 C42 29 50 25 56 25 C51 28 48 34 48 42 Z",
+                        fill: "#006B5E",
+                        opacity: "0.45",
+                    })
+                );
+                svg.appendChild(
+                    creerSvgNoel("rect", {
+                        x: "40.5", y: "38.5", width: "30.5", height: "6.2", rx: "3.1",
+                        fill: "#F6F2EA", stroke: "#D5CDC0", "stroke-width": "0.6",
+                    })
+                );
+                svg.appendChild(
+                    creerSvgNoel("circle", {
+                        cx: "56", cy: "23.5", r: "4.8",
+                        fill: "#F6F2EA", stroke: "#D5CDC0", "stroke-width": "0.6",
+                    })
+                );
+
+                enveloppe.appendChild(svg);
+                doc.body.appendChild(enveloppe);
+            }
+
             function assurerDecorationsNoel() {
                 if (!modeNoelActif) return;
                 const anciensSapins = doc.getElementById("zeste-sapins-noel");
                 if (anciensSapins) anciensSapins.remove();
                 assurerGuirlandeNavbar();
+                assurerNeigeSol();
+                assurerBonhommeNoel();
             }
 
             function obtenirOuCreerCanvas() {
@@ -4305,7 +7103,7 @@ def injecter_mode_noel():
                             etat.page_cat = 1;
                         }
                     } else if (etat.categorie === "noel") {
-                        etat.categorie = "incontournables";
+                        etat.categorie = "fr";
                         etat.page_cat = 1;
                     }
                     parentWin.__zesteEtatNavigation = etat;
@@ -4395,13 +7193,13 @@ def injecter_mode_noel():
 
 
 # 1. Barre de navigation sombre commune à toutes les pages
-col_logo, col_recherche, col_ma_liste, col_hasard, col_son = st.columns(
-    [2.05, 3.85, 1.25, 1.4, 0.45],
+col_logo, col_recherche, col_catalogue, col_ma_liste, col_hasard, col_son = st.columns(
+    [2.0, 3.35, 1.0, 1.2, 1.35, 0.45],
     vertical_alignment="center",
 )
 
 with col_logo:
-    url_logo = html.escape(lien_interne(), quote=True)
+    url_logo = html.escape(lien_interne(categorie=CATEGORIE_ACCUEIL_DEFAUT, page_cat=0), quote=True)
     if MODE_NOEL_DISPONIBLE:
         mascotte_html = f'<span class="nav-logo-mascotte">{SVG_ORANGE}{SVG_ORANGE_NOEL}</span>'
     else:
@@ -4416,21 +7214,94 @@ with col_logo:
     )
 
 with col_recherche:
-    resultat_recherche = st_searchbox(
-        rechercher_films,
-        placeholder="Tapez le titre d'un film que vous avez aimé…",
-        style_overrides={
-            "searchbox": {
-                "control": {"minHeight": "40px", "height": "40px"},
-                "optionEmpty": "hidden",
-                "menuList": {"padding": 0, "maxHeight": "280px"},
-            }
-        },
-        key=f"recherche_film_{st.session_state['compteur_recherche']}",
+    if page_active == "catalogue":
+        q_url_nav = str(st.query_params.get("q", "")).strip()
+        if "cat_q_url_sync" not in st.session_state:
+            st.session_state["cat_q_url_sync"] = q_url_nav
+        elif st.session_state["cat_q_url_sync"] != q_url_nav:
+            st.session_state["cat_q_url_sync"] = q_url_nav
+            st.session_state["compteur_recherche_catalogue"] += 1
+
+        cle_init_cat = f"cat_q_init_{st.session_state['compteur_recherche_catalogue']}"
+        if cle_init_cat not in st.session_state:
+            st.session_state[cle_init_cat] = q_url_nav
+
+        def rechercher_catalogue_en_direct(texte):
+            """Met à jour ?q= en direct (et remet à 48 films) sans faire défiler la page."""
+            q_propre = str(texte).strip()
+            if q_propre:
+                st.query_params["q"] = q_propre
+            elif "q" in st.query_params:
+                del st.query_params["q"]
+            for cle_obs in ("n", "p"):
+                if cle_obs in st.query_params:
+                    del st.query_params[cle_obs]
+            st.session_state["cat_q_url_sync"] = q_propre
+            st.session_state["cat_ignorer_retour_scroll"] = True
+            return []
+
+        def reinitialiser_recherche_catalogue():
+            """Efface ?q= au clic sur ✕ et réinitialise le champ sans faire défiler la page."""
+            for cle_obs in ("q", "n", "p"):
+                if cle_obs in st.query_params:
+                    del st.query_params[cle_obs]
+            st.session_state["cat_q_url_sync"] = ""
+            st.session_state["cat_ignorer_retour_scroll"] = True
+            st.session_state["compteur_recherche_catalogue"] += 1
+            st.session_state[f"cat_q_init_{st.session_state['compteur_recherche_catalogue']}"] = ""
+
+        st_searchbox(
+            rechercher_catalogue_en_direct,
+            placeholder="Rechercher dans le catalogue…",
+            default_searchterm=st.session_state[cle_init_cat],
+            debounce=300,
+            rerun_on_update=True,
+            edit_after_submit="current",
+            reset_function=reinitialiser_recherche_catalogue,
+            style_overrides={
+                "clear": {"clearable": "always"},
+                "dropdown": {"width": 0, "height": 0},
+                "searchbox": {
+                    "control": {"minHeight": "40px", "height": "40px"},
+                    "optionEmpty": "hidden",
+                    "menuList": {
+                        "display": "none",
+                        "padding": 0,
+                        "margin": 0,
+                        "maxHeight": 0,
+                        "border": "none",
+                    },
+                },
+            },
+            key=f"recherche_catalogue_{st.session_state['compteur_recherche_catalogue']}",
+        )
+    else:
+        resultat_recherche = st_searchbox(
+            rechercher_films,
+            placeholder="Tapez le titre d'un film que vous avez aimé…",
+            style_overrides={
+                "searchbox": {
+                    "control": {"minHeight": "40px", "height": "40px"},
+                    "optionEmpty": "hidden",
+                    "menuList": {"padding": 0, "maxHeight": "280px"},
+                }
+            },
+            key=f"recherche_film_{st.session_state['compteur_recherche']}",
+        )
+        if resultat_recherche is not None:
+            selectionner_film(int(resultat_recherche))
+            st.rerun()
+
+with col_catalogue:
+    url_catalogue = html.escape(lien_interne(page="catalogue"), quote=True)
+    classe_nav_cat = "nav-catalogue actif" if page_active == "catalogue" else "nav-catalogue"
+    st.markdown(
+        '<div class="nav-catalogue-wrap">'
+        f'<a class="{classe_nav_cat}" href="{url_catalogue}" target="_self">'
+        f"{SVG_CATALOGUE}<span>Catalogue</span>"
+        "</a></div>",
+        unsafe_allow_html=True,
     )
-    if resultat_recherche is not None:
-        selectionner_film(int(resultat_recherche))
-        st.rerun()
 
 with col_ma_liste:
     url_ma_liste = html.escape(lien_interne(page="ma-liste"), quote=True)
@@ -4459,16 +7330,234 @@ with col_son:
         st.session_state["sons_actifs"] = not st.session_state["sons_actifs"]
         st.rerun()
 
-# Page « Ma liste » (?page=ma-liste)
-if page_active == "ma-liste":
-    nb_favoris = len(favoris_actifs)
-    libelle_compteur = (
-        f"{nb_favoris} film enregistré" if nb_favoris <= 1 else f"{nb_favoris} films enregistrés"
+# Page « Catalogue » (?page=catalogue)
+if page_active == "catalogue":
+    top_genres = obtenir_top_genres_catalogue(data, limite=8)
+    codes_epoques_valides = [nom for nom, _, _ in EPOQUES_CATALOGUE]
+    code_vers_genre_fr = dict(top_genres)
+    genre_fr_vers_code = {lib: code for code, lib in top_genres}
+
+    origine_url = str(st.query_params.get("origine", "tous")).strip()
+    if origine_url not in ORIGINES_CATALOGUE:
+        origine_url = "tous"
+
+    tri_url = str(st.query_params.get("tri", "pop")).strip()
+    if tri_url not in TRIS_CATALOGUE:
+        tri_url = "pop"
+
+    epoques_brut = str(st.query_params.get("epoques", "")).strip()
+    epoques_url = []
+    for morceau in epoques_brut.split(","):
+        val = morceau.strip()
+        if val in codes_epoques_valides and val not in epoques_url:
+            epoques_url.append(val)
+
+    genres_brut = str(st.query_params.get("genres", "")).strip()
+    genres_url = []
+    for morceau in genres_brut.split(","):
+        val = morceau.strip()
+        if val in code_vers_genre_fr and val not in genres_url:
+            genres_url.append(val)
+        elif val in genre_fr_vers_code and genre_fr_vers_code[val] not in genres_url:
+            genres_url.append(genre_fr_vers_code[val])
+
+    try:
+        n_url = int(st.query_params.get("n", FILMS_PAR_LOT_CATALOGUE))
+    except (TypeError, ValueError):
+        n_url = FILMS_PAR_LOT_CATALOGUE
+    n_url = max(FILMS_PAR_LOT_CATALOGUE, n_url)
+
+    signature_url = (origine_url, tuple(epoques_url), tuple(genres_url), tri_url)
+    if (
+        "cat_origine" not in st.session_state
+        or "cat_epoques" not in st.session_state
+        or "cat_genres" not in st.session_state
+        or "cat_tri" not in st.session_state
+        or st.session_state.get("cat_filtres_sync") != signature_url
+    ):
+        st.session_state["cat_origine"] = ORIGINES_CATALOGUE[origine_url]
+        st.session_state["cat_epoques"] = list(epoques_url)
+        st.session_state["cat_genres"] = [code_vers_genre_fr[c] for c in genres_url]
+        st.session_state["cat_tri"] = TRIS_CATALOGUE[tri_url]
+        st.session_state["cat_filtres_sync"] = signature_url
+
+    libelle_vers_origine = {v: k for k, v in ORIGINES_CATALOGUE.items()}
+    libelle_vers_tri = {v: k for k, v in TRIS_CATALOGUE.items()}
+
+    def appliquer_filtres_catalogue():
+        """Met à jour uniquement les filtres, réinitialise ?n= et recadre si la barre est hors écran."""
+        orig_lib = st.session_state.get("cat_origine") or "Tous"
+        st.session_state["cat_origine"] = orig_lib
+        orig_code = libelle_vers_origine.get(orig_lib, "tous")
+
+        ep_sel = [e for e in (st.session_state.get("cat_epoques") or []) if e in codes_epoques_valides]
+        gen_sel = [
+            genre_fr_vers_code[lib]
+            for lib in (st.session_state.get("cat_genres") or [])
+            if lib in genre_fr_vers_code
+        ]
+        tri_code = libelle_vers_tri.get(st.session_state.get("cat_tri"), "pop")
+
+        if orig_code != "tous":
+            st.query_params["origine"] = orig_code
+        elif "origine" in st.query_params:
+            del st.query_params["origine"]
+
+        if ep_sel:
+            st.query_params["epoques"] = ",".join(ep_sel)
+        elif "epoques" in st.query_params:
+            del st.query_params["epoques"]
+
+        if gen_sel:
+            st.query_params["genres"] = ",".join(gen_sel)
+        elif "genres" in st.query_params:
+            del st.query_params["genres"]
+
+        if tri_code != "pop":
+            st.query_params["tri"] = tri_code
+        elif "tri" in st.query_params:
+            del st.query_params["tri"]
+
+        for cle_obs in ("n", "p"):
+            if cle_obs in st.query_params:
+                del st.query_params[cle_obs]
+
+        st.session_state["cat_scroll_haut"] = True
+        st.session_state["cat_filtres_sync"] = (orig_code, tuple(ep_sel), tuple(gen_sel), tri_code)
+
+    origine_active = libelle_vers_origine.get(st.session_state["cat_origine"] or "Tous", "tous")
+    epoques_actives = [e for e in (st.session_state["cat_epoques"] or []) if e in codes_epoques_valides]
+    genres_actifs = [
+        genre_fr_vers_code[lib]
+        for lib in (st.session_state["cat_genres"] or [])
+        if lib in genre_fr_vers_code
+    ]
+    tri_actif = libelle_vers_tri.get(st.session_state["cat_tri"], "pop")
+
+    q_url = str(st.query_params.get("q", "")).strip()
+
+    films_catalogue = filtrer_et_trier_catalogue(
+        data,
+        origine_active,
+        epoques_actives,
+        genres_actifs,
+        tri_actif,
+        recherche=q_url,
     )
+    nb_trouves = len(films_catalogue)
+    n_affiches = min(nb_trouves, n_url) if nb_trouves > 0 else 0
+    libelle_trouves = formater_compteur_catalogue(n_affiches, nb_trouves)
+    filtres_actifs = (
+        origine_active != "tous"
+        or bool(epoques_actives)
+        or bool(genres_actifs)
+        or tri_actif != "pop"
+        or bool(q_url)
+    )
+    lien_reinit_html = (
+        f'<a class="catalogue-reinit" href="{html.escape(lien_interne(page="catalogue"), quote=True)}" target="_self">'
+        "<span>Réinitialiser</span></a>"
+        if filtres_actifs
+        else ""
+    )
+
+    st.markdown(
+        '<div class="catalogue-entete">'
+        '<div class="catalogue-entete-gauche">'
+        "<h2>Catalogue</h2>"
+        f'<p class="catalogue-compteur">{libelle_trouves}</p>'
+        "</div>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    with st.container(horizontal=True, vertical_alignment="center", key="catalogue_filtres"):
+        with st.container(key="catalogue_origine"):
+            st.segmented_control(
+                "Origine",
+                list(ORIGINES_CATALOGUE.values()),
+                selection_mode="single",
+                label_visibility="collapsed",
+                key="cat_origine",
+                on_change=appliquer_filtres_catalogue,
+            )
+        st.markdown('<span class="catalogue-label-inline">ÉPOQUE</span>', unsafe_allow_html=True)
+        with st.container(key="catalogue_epoques"):
+            st.pills(
+                "Époque",
+                codes_epoques_valides,
+                selection_mode="multi",
+                label_visibility="collapsed",
+                key="cat_epoques",
+                on_change=appliquer_filtres_catalogue,
+            )
+        with st.container(key="catalogue_tri"):
+            st.selectbox(
+                "Trier",
+                list(TRIS_CATALOGUE.values()),
+                key="cat_tri",
+                label_visibility="collapsed",
+                format_func=lambda val: f"Trier : {val}",
+                on_change=appliquer_filtres_catalogue,
+            )
+
+    with st.container(horizontal=True, vertical_alignment="center", key="catalogue_ambiance"):
+        st.markdown('<span class="catalogue-label-inline">AMBIANCE</span>', unsafe_allow_html=True)
+        with st.container(key="catalogue_genres"):
+            st.pills(
+                "Ambiance",
+                [lib for _, lib in top_genres],
+                selection_mode="multi",
+                label_visibility="collapsed",
+                key="cat_genres",
+                on_change=appliquer_filtres_catalogue,
+            )
+        if lien_reinit_html:
+            st.markdown(lien_reinit_html, unsafe_allow_html=True)
+
+    films_restants_cat = []
+    if films_catalogue.empty:
+        if q_url:
+            titre_vide = f"Aucun film ne correspond à « {html.escape(q_url)} »"
+            texte_vide = (
+                "Essayez un autre titre, réalisateur, acteur, ou élargissez vos filtres."
+            )
+        else:
+            titre_vide = "Aucun film ne correspond à ces filtres"
+            texte_vide = "Retirez une décennie ou un genre pour élargir votre sélection."
+        st.markdown(
+            '<div class="ma-liste-vide">'
+            f'<p class="ma-liste-vide-titre">{titre_vide}</p>'
+            f'<p class="ma-liste-vide-texte">{texte_vide}</p>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        films_initiaux = films_catalogue.iloc[:n_affiches]
+        films_restants_cat = serialiser_lot_catalogue(films_catalogue.iloc[n_affiches:])
+        cartes_catalogue = [
+            construire_carte_catalogue_html(film)
+            for film in films_initiaux.to_dict("records")
+        ]
+        attr_masque = "" if films_restants_cat else " hidden"
+        st.markdown(
+            '<div class="grille-catalogue">' + "".join(cartes_catalogue) + "</div>"
+            f'<div class="catalogue-sentinelle" aria-hidden="true"{attr_masque}></div>'
+            f'<div class="catalogue-plus-conteneur"{attr_masque}>'
+            '<button type="button" class="catalogue-bouton-plus">Afficher plus de films</button>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+# Page « Ma liste » (?page=ma-liste)
+elif page_active == "ma-liste":
+    nb_favoris = len(favoris_actifs)
+    libelle_compteur = f"{nb_favoris} film" if nb_favoris <= 1 else f"{nb_favoris} films"
     st.markdown(
         '<div class="ma-liste-entete">'
+        '<div class="catalogue-entete-gauche">'
         "<h2>Ma liste</h2>"
         f'<p class="ma-liste-compteur">{libelle_compteur}</p>'
+        "</div>"
         "</div>",
         unsafe_allow_html=True,
     )
@@ -4490,11 +7579,64 @@ if page_active == "ma-liste":
     else:
         films_par_id = data.drop_duplicates(subset="id_imdb").set_index("id_imdb")
         films_favoris = films_par_id.loc[favoris_actifs].reset_index()
-        for debut in range(0, len(films_favoris), 4):
-            afficher_grille_films(
-                films_favoris.iloc[debut : debut + 4],
-                page_contexte="ma-liste",
+        positions_par_id = {}
+        for pos_idx, fid in zip(data.index, data["id_imdb"]):
+            if pd.notna(fid):
+                positions_par_id.setdefault(str(fid), int(pos_idx))
+
+        cartes_favoris = [
+            construire_carte_catalogue_html(film, page_contexte="ma-liste", bouton_recos=True)
+            for film in films_favoris.to_dict("records")
+        ]
+
+        caches_recos = []
+        for film_fav in films_favoris.to_dict("records"):
+            fav_id = str(film_fav.get("id_imdb"))
+            pos_fav = positions_par_id.get(fav_id)
+            if pos_fav is None:
+                continue
+            recos_fav = recommander(pos_fav, data, X, neighbors)
+            cartes_recos = [
+                construire_carte_catalogue_html(rec_film, page_contexte="ma-liste")
+                for rec_film in recos_fav.to_dict("records")
+            ]
+            titre_fav = "" if pd.isna(film_fav.get("titre")) else str(film_fav.get("titre"))
+            caches_recos.append(
+                f'<div class="ma-liste-recos-cache" '
+                f'data-fav-id="{html.escape(fav_id, quote=True)}" '
+                f'data-fav-titre="{html.escape(titre_fav, quote=True)}" hidden>'
+                '<div class="ma-liste-panneau-grille">'
+                + "".join(cartes_recos)
+                + "</div></div>"
             )
+
+        panneau_html = (
+            '<div id="zeste-ma-liste-panneau-reco" class="ma-liste-panneau-reco" hidden>'
+            '<div class="ma-liste-panneau-entete">'
+            '<div class="ma-liste-panneau-titres">'
+            '<h3 class="ma-liste-panneau-titre">Parce que vous avez aimé '
+            '<span class="ma-liste-panneau-nom"></span></h3>'
+            '<p class="ma-liste-panneau-sous-titre">'
+            "Recommandations calculées par notre modèle à partir de ce film"
+            "</p>"
+            "</div>"
+            '<button type="button" class="ma-liste-panneau-fermer" '
+            'aria-label="Fermer les recommandations">✕</button>'
+            "</div>"
+            '<div class="ma-liste-panneau-corps"></div>'
+            "</div>"
+        )
+
+        st.markdown(
+            '<div class="grille-catalogue grille-ma-liste-favoris">'
+            + "".join(cartes_favoris)
+            + panneau_html
+            + "</div>"
+            '<div class="ma-liste-recos-caches" hidden>'
+            + "".join(caches_recos)
+            + "</div>",
+            unsafe_allow_html=True,
+        )
 # Page d'accueil façon streaming lorsqu'aucun film n'est sélectionné
 elif page_active == "accueil":
     pos_affiche = tirer_film_affiche(data)
@@ -4508,8 +7650,8 @@ elif page_active == "accueil":
         "genres"
     ].str.contains("Animation", na=False)
     categories = [
-        ("incontournables", "Incontournables", data),
         ("fr", "Comédies françaises cultes", data[data["langue_originale"] == "fr"]),
+        ("incontournables", "Incontournables", data),
         ("famille", "Pour toute la famille", data[masque_famille]),
     ]
     if MODE_NOEL_DISPONIBLE:
@@ -4528,11 +7670,11 @@ elif page_active == "accueil":
 
     # Barre des pastilles de catégorie à gauche + pagination ‹ 1 / 5 › à droite (liens internes)
     if MODE_NOEL_DISPONIBLE:
-        cols_cat = st.columns([1.85, 1.7, 2.25, 1.9, 1.5, 0.4, 0.55, 0.4], vertical_alignment="center")
+        cols_cat = st.columns([1.85, 2.25, 1.7, 1.9, 1.5, 0.4, 0.55, 0.4], vertical_alignment="center")
         nb_cols_cat = 4
         idx_prec, idx_ind, idx_suiv = 5, 6, 7
     else:
-        cols_cat = st.columns([1.7, 2.25, 1.9, 2.9, 0.4, 0.55, 0.4], vertical_alignment="center")
+        cols_cat = st.columns([2.25, 1.7, 1.9, 2.9, 0.4, 0.55, 0.4], vertical_alignment="center")
         nb_cols_cat = 3
         idx_prec, idx_ind, idx_suiv = 4, 5, 6
 
@@ -4648,6 +7790,18 @@ st.markdown(
 injecter_sons(st.session_state["sons_actifs"])
 injecter_gestion_favoris()
 injecter_navigation_categories()
+if page_active == "catalogue":
+    injecter_defilement_catalogue(
+        films_restants_cat,
+        n_affiches,
+        nb_trouves,
+        scroll_haut=bool(st.session_state.pop("cat_scroll_haut", False)),
+        ignorer_retour=bool(st.session_state.pop("cat_ignorer_retour_scroll", False)),
+    )
+elif page_active == "ma-liste" and favoris_actifs:
+    injecter_panneau_ma_liste()
 injecter_lecteur_bande_annonce()
+injecter_chargement_affiches()
+injecter_animations_cinema()
 if MODE_NOEL_DISPONIBLE:
     injecter_mode_noel()
