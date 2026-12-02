@@ -1,6 +1,7 @@
 import base64
 import html
 import json
+import math
 import random
 import time
 import urllib.parse
@@ -71,7 +72,195 @@ SVG_COEUR_PLEIN = (
 MAX_FAVORIS = 50
 # Durée pendant laquelle le même film « À l'affiche » reste affiché à l'accueil (en secondes)
 DUREE_A_L_AFFICHE_SECONDES = 120
-CATEGORIES_ACCUEIL_VALIDES = {"incontournables", "fr", "famille"}
+# Mode Noël secret : True = activable par 3 clics rapides dans la zone secrète (éteint par défaut) ;
+# False = aucun élément ni script de Noël n'est injecté (site strictement identique à la version sans Noël)
+MODE_NOEL_DISPONIBLE = True
+CATEGORIES_ACCUEIL_VALIDES = (
+    {"noel", "incontournables", "fr", "famille"}
+    if MODE_NOEL_DISPONIBLE
+    else {"incontournables", "fr", "famille"}
+)
+FILMS_NOEL = (
+    "tt0084555",
+    "tt0314331",
+    "tt0283832",
+    "tt0993789",
+    "tt7018010",
+    "tt0211286",
+    "tt3532850",
+    "tt1754455",
+    "tt3332410",
+    "tt14142950",
+    "tt12754820",
+    "tt23508832",
+    "tt38504906",
+    "tt0158530",
+    "tt5851904",
+)
+
+SVG_ORANGE_NOEL = (
+    '<svg xmlns="http://www.w3.org/2000/svg" class="icone-orange icone-orange-noel" viewBox="0 0 100 100" width="1em" height="1em" aria-hidden="true">'
+    '<circle cx="50" cy="57" r="38" fill="#E36C38"/>'
+    '<circle cx="29" cy="40" r="1.3" fill="#C8592C" opacity="0.6"/>'
+    '<circle cx="75.5" cy="46" r="1.4" fill="#C8592C" opacity="0.6"/>'
+    '<circle cx="69" cy="77" r="1.6" fill="#C8592C" opacity="0.6"/>'
+    '<circle cx="61" cy="86" r="1.3" fill="#C8592C" opacity="0.6"/>'
+    '<ellipse cx="37.5" cy="53.5" rx="4.2" ry="5.6" fill="#5C4D3C"/>'
+    '<path d="M55.5 55 Q63 44.5 70.5 54.5" fill="none" stroke="#5C4D3C" stroke-width="4.6" stroke-linecap="round"/>'
+    '<path d="M31 68.5 Q50.5 84.5 70 67.5" fill="none" stroke="#5C4D3C" stroke-width="5" stroke-linecap="round"/>'
+    '<g transform="rotate(-10 50 34)">'
+    '<path d="M17 37 C19 20, 33 7, 52 5 C68 3.5, 82 11, 90 24 C84 22, 78 21, 73 22 C77 27, 80 32, 83 37 Z" fill="#B8322A"/>'
+    '<path d="M52 5 C68 3.5, 82 11, 90 24 C84 22, 78 21, 73 22 C70 15, 62 9, 52 5 Z" fill="#8E2620"/>'
+    '<path d="M14 38 Q50 30 86 38" fill="none" stroke="#FBF1E3" stroke-width="10" stroke-linecap="round"/>'
+    '<circle cx="91" cy="26" r="7" fill="#FBF1E3"/>'
+    "</g>"
+    "</svg>"
+)
+
+
+def _etoile_svg_points(cx, cy, r_ext, r_int=None):
+    """Calcule les sommets SVG d'une étoile à 5 branches."""
+    if r_int is None:
+        r_int = r_ext * 0.42
+    pts = []
+    for k in range(10):
+        angle = -math.pi / 2 + k * math.pi / 5
+        rayon = r_ext if k % 2 == 0 else r_int
+        pts.append(f"{cx + rayon * math.cos(angle):.1f},{cy + rayon * math.sin(angle):.1f}")
+    return " ".join(pts)
+
+
+def _generer_aiguilles_branche(x1, y1, x2, y2, nb_paires, longueur=13):
+    """Génère des aiguilles de sapin des deux côtés d'une tige brune."""
+    couleurs = ("#17483F", "#1F5C52", "#2E7A6C")
+    dx = x2 - x1
+    dy = y2 - y1
+    norme = math.hypot(dx, dy) or 1.0
+    ux, uy = dx / norme, dy / norme
+    nx, ny = -uy, ux
+    aiguilles = [
+        f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
+        'stroke="#5C4030" stroke-width="3.6" stroke-linecap="round"/>'
+    ]
+    for i in range(nb_paires):
+        t = (i + 0.5) / nb_paires
+        bx = x1 + dx * t
+        by = y1 + dy * t
+        c_haut = couleurs[i % len(couleurs)]
+        c_bas = couleurs[(i + 1) % len(couleurs)]
+        l_var = longueur * (0.78 + 0.28 * ((i % 3) / 2))
+        for signe, couleur in ((1, c_haut), (-1, c_bas)):
+            px = bx + (ux * 0.55 + nx * signe * 0.85) * l_var
+            py = by + (uy * 0.55 + ny * signe * 0.85) * l_var
+            aiguilles.append(
+                f'<line x1="{bx:.1f}" y1="{by:.1f}" x2="{px:.1f}" y2="{py:.1f}" '
+                f'stroke="{couleur}" stroke-width="2.1" stroke-linecap="round"/>'
+            )
+    return "".join(aiguilles)
+
+
+def _generer_boule_svg(cx, y_attache, cy, rayon, couleur, bande_y_offset, classe_pendule, desktop_only=False):
+    """Construit une boule de Noël suspendue avec fil fin, attache dorée, bande crème et reflet."""
+    classe_extra = " hero-deco-desktop-only" if desktop_only else ""
+    y_cap = cy - rayon - 3.2
+    bande_x1 = cx - rayon * 0.94
+    bande_x2 = cx + rayon * 0.94
+    bande_cy = cy + bande_y_offset
+    return (
+        f'<g class="hero-deco-pendule {classe_pendule}{classe_extra}" style="transform-origin: {cx}px {y_attache}px;">'
+        f'<line x1="{cx}" y1="{y_attache}" x2="{cx}" y2="{y_cap:.1f}" stroke="#D8CEBE" stroke-opacity="0.55" stroke-width="1.15"/>'
+        f'<circle cx="{cx}" cy="{y_cap - 1.2:.1f}" r="1.6" fill="none" stroke="#E7C26B" stroke-width="1.1"/>'
+        f'<rect x="{cx - 3.2:.1f}" y="{y_cap:.1f}" width="6.4" height="3.8" rx="1" fill="#E7C26B"/>'
+        f'<circle cx="{cx}" cy="{cy}" r="{rayon}" fill="{couleur}"/>'
+        f'<path d="M{bande_x1:.1f} {cy - 0.5:.1f} Q{cx} {bande_cy:.1f} {bande_x2:.1f} {cy - 0.5:.1f}" '
+        f'fill="none" stroke="#FBF1E3" stroke-opacity="0.82" stroke-width="{max(1.3, rayon * 0.12):.1f}" stroke-linecap="round"/>'
+        f'<ellipse cx="{cx - rayon * 0.34:.1f}" cy="{cy - rayon * 0.34:.1f}" '
+        f'rx="{rayon * 0.22:.1f}" ry="{rayon * 0.33:.1f}" '
+        f'transform="rotate(-24 {cx - rayon * 0.34:.1f} {cy - rayon * 0.34:.1f})" fill="#FFFFFF" opacity="0.38"/>'
+        "</g>"
+    )
+
+
+def _construire_svg_branches_noel():
+    """Compose les branches de sapin et les 4 décorations du coin haut droit du bandeau."""
+    branche_gauche = (
+        '<g class="hero-deco-desktop-only">'
+        + _generer_aiguilles_branche(260, 8, 55, 22, nb_paires=24, longueur=13.5)
+        + "</g>"
+    )
+    branche_principale = _generer_aiguilles_branche(260, 12, 108, 66, nb_paires=20, longueur=14)
+    branche_droite = _generer_aiguilles_branche(258, 18, 192, 92, nb_paires=12, longueur=12)
+
+    boule_orange = _generer_boule_svg(
+        cx=92, y_attache=19.5, cy=46, rayon=9.5, couleur="#FC7138",
+        bande_y_offset=2.8, classe_pendule="hero-pendule-1", desktop_only=True,
+    )
+    boule_rouge = _generer_boule_svg(
+        cx=144, y_attache=53, cy=83, rayon=15, couleur="#B8322A",
+        bande_y_offset=4.2, classe_pendule="hero-pendule-2", desktop_only=False,
+    )
+    etoile = (
+        '<g class="hero-deco-pendule hero-pendule-3 hero-deco-desktop-only" style="transform-origin: 186px 38px;">'
+        '<line x1="186" y1="38" x2="186" y2="98" stroke="#D8CEBE" stroke-opacity="0.55" stroke-width="1.15"/>'
+        f'<polygon points="{_etoile_svg_points(186, 111, 13.5, 5.8)}" fill="#E7C26B"/>'
+        f'<polygon points="{_etoile_svg_points(186, 111, 7.5, 3.2)}" fill="#F6DF9B" opacity="0.55"/>'
+        "</g>"
+    )
+    boule_canard = _generer_boule_svg(
+        cx=226, y_attache=54, cy=86, rayon=12, couleur="#008575",
+        bande_y_offset=3.4, classe_pendule="hero-pendule-4", desktop_only=False,
+    )
+    return (
+        '<div class="hero-branches-noel" aria-hidden="true">'
+        '<svg viewBox="0 0 260 155" width="380" height="226">'
+        f"{branche_gauche}{branche_principale}{branche_droite}"
+        f"{boule_orange}{boule_rouge}{etoile}{boule_canard}"
+        "</svg>"
+        "</div>"
+    )
+
+
+def _construire_svg_sapins_noel():
+    """Construit 3 sapins géométriques minimalistes pour le coin bas droit du bandeau."""
+    specs = [
+        (26, 56, 32, 0.32),
+        (82, 100, 56, 0.46),
+        (140, 74, 42, 0.38),
+    ]
+    base_y = 112
+    tronc_h = 8
+    elements = []
+    for cx, hauteur, largeur, opacite in specs:
+        sommet_y = base_y - hauteur
+        corps_h = hauteur - tronc_h - 6
+        y1_top = sommet_y + 6
+        y1_bot = y1_top + corps_h * 0.36
+        y2_top = y1_top + corps_h * 0.24
+        y2_bot = y1_top + corps_h * 0.68
+        y3_top = y1_top + corps_h * 0.52
+        y3_bot = base_y - tronc_h
+        w1, w2, w3 = largeur * 0.26, largeur * 0.39, largeur * 0.5
+        tronc_w = max(4.0, largeur * 0.14)
+        elements.append(
+            f'<g opacity="{opacite}">'
+            f'<rect x="{cx - tronc_w / 2:.1f}" y="{y3_bot}" width="{tronc_w:.1f}" height="{tronc_h}" rx="1" fill="#4E3829"/>'
+            f'<polygon points="{cx},{y3_top:.1f} {cx - w3:.1f},{y3_bot} {cx + w3:.1f},{y3_bot}" fill="#2E7A6C"/>'
+            f'<polygon points="{cx},{y2_top:.1f} {cx - w2:.1f},{y2_bot:.1f} {cx + w2:.1f},{y2_bot:.1f}" fill="#2E7A6C"/>'
+            f'<polygon points="{cx},{y1_top:.1f} {cx - w1:.1f},{y1_bot:.1f} {cx + w1:.1f},{y1_bot:.1f}" fill="#2E7A6C"/>'
+            f'<polygon points="{_etoile_svg_points(cx, y1_top - 2.2, 4.6, 2.0)}" fill="#E7C26B"/>'
+            "</g>"
+        )
+    return (
+        '<div class="hero-sapins-noel" aria-hidden="true">'
+        '<svg viewBox="0 0 172 112" width="166" height="108">'
+        + "".join(elements)
+        + "</svg>"
+        "</div>"
+    )
+
+
+SVG_HERO_BRANCHES_NOEL = _construire_svg_branches_noel()
+SVG_HERO_SAPINS_NOEL = _construire_svg_sapins_noel()
 
 # Chemin vers le dossier des données propres (fonctionne quel que soit le dossier de lancement)
 DOSSIER = Path(__file__).parent.parent / "data" / "propre"
@@ -1907,6 +2096,276 @@ def appliquer_style():
         """,
         unsafe_allow_html=True,
     )
+    if MODE_NOEL_DISPONIBLE:
+        st.markdown(
+            """
+            <style>
+            html:not(.zeste-noel-actif) .icone-orange-noel,
+            html:not(.zeste-noel-actif) .hero-branches-noel,
+            html:not(.zeste-noel-actif) .hero-sapins-noel,
+            html:not(.zeste-noel-actif) .nav-guirlande-noel,
+            html:not(.zeste-noel-actif) [data-testid="stHorizontalBlock"]:has(.ancrage-cat) > div:has(.ancrage-cat-noel),
+            html:not(.zeste-noel-actif) .groupe-categorie-page[data-categorie="noel"],
+            html.zeste-noel-actif .nav-logo-mascotte .icone-orange:not(.icone-orange-noel) {
+                display: none !important;
+            }
+            .nav-logo-mascotte {
+                display: inline-flex;
+                align-items: center;
+                flex-shrink: 0;
+            }
+            html.zeste-noel-actif [data-testid="stHorizontalBlock"]:has(.nav-logo) {
+                margin-bottom: 1.75rem;
+            }
+            @media (min-width: 769px) {
+                html.zeste-noel-actif .st-key-hero_bandeau,
+                html.zeste-noel-actif .st-key-hero_bandeau_fiche {
+                    padding-top: clamp(1.35rem, 2.2vh, 1.85rem);
+                }
+                html.zeste-noel-actif a.hero-poster img {
+                    height: clamp(235px, 38vh, 460px);
+                }
+                html.zeste-noel-actif .ma-liste-entete {
+                    padding-top: 0.9rem;
+                }
+            }
+            @keyframes zesteScintillementDoux {
+                0%, 100% { opacity: 1; }
+                50% { opacity: 0.3; }
+            }
+            @keyframes zesteBalancement {
+                0% { transform: rotate(-2.2deg); }
+                100% { transform: rotate(2.2deg); }
+            }
+            .nav-guirlande-noel {
+                position: absolute;
+                left: 12px;
+                right: 12px;
+                bottom: -52px;
+                height: 54px;
+                pointer-events: none;
+                z-index: 55;
+                display: flex;
+                align-items: flex-start;
+            }
+            .nav-guirlande-arc {
+                position: relative;
+                flex: 1 1 0;
+                height: 54px;
+                min-width: 0;
+            }
+            .nav-guirlande-fil {
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 38px;
+                display: block;
+                overflow: visible;
+            }
+            .nav-ampoule-item {
+                position: absolute;
+                width: 10px;
+                height: 16px;
+                transform: translateX(-50%);
+                pointer-events: none;
+                animation-name: zesteScintillementDoux;
+                animation-timing-function: ease-in-out;
+                animation-iteration-count: infinite;
+            }
+            .nav-ampoule-1 {
+                left: 14%;
+                top: 17px;
+            }
+            .nav-ampoule-2 {
+                left: 32%;
+                top: 29.5px;
+            }
+            .nav-ampoule-3 {
+                left: 50%;
+                top: 33.5px;
+            }
+            .nav-ampoule-4 {
+                left: 68%;
+                top: 29.5px;
+            }
+            .nav-ampoule-5 {
+                left: 86%;
+                top: 17px;
+            }
+            .nav-ampoule-halo {
+                position: absolute;
+                left: 50%;
+                top: 10px;
+                width: 26px;
+                height: 26px;
+                transform: translate(-50%, -50%);
+                border-radius: 50%;
+                opacity: 0.3;
+                filter: blur(6px);
+                pointer-events: none;
+            }
+            .nav-ampoule-svg {
+                position: relative;
+                z-index: 1;
+                width: 10px;
+                height: 16px;
+                display: block;
+            }
+            .hero-branches-noel {
+                position: absolute;
+                top: 0;
+                right: 0;
+                z-index: 2;
+                pointer-events: none;
+                line-height: 0;
+            }
+            .hero-branches-noel svg {
+                width: 380px;
+                height: 226px;
+                display: block;
+                overflow: visible;
+            }
+            .hero-deco-pendule {
+                transform-box: view-box;
+                animation: zesteBalancement 5.8s ease-in-out infinite alternate;
+            }
+            .hero-pendule-1 {
+                animation-duration: 5.2s;
+                animation-delay: -1.1s;
+            }
+            .hero-pendule-2 {
+                animation-duration: 6.4s;
+                animation-delay: -2.9s;
+            }
+            .hero-pendule-3 {
+                animation-duration: 5.9s;
+                animation-delay: -0.6s;
+            }
+            .hero-pendule-4 {
+                animation-duration: 6.8s;
+                animation-delay: -3.7s;
+            }
+            .hero-sapins-noel {
+                position: absolute;
+                right: clamp(0.75rem, 2vw, 1.5rem);
+                bottom: 0;
+                z-index: 2;
+                pointer-events: none;
+                line-height: 0;
+            }
+            .hero-sapins-noel svg {
+                display: block;
+            }
+            .zeste-neige-canvas {
+                position: fixed;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                pointer-events: none;
+                z-index: 40;
+            }
+            .bandeau-noel-ee {
+                position: fixed;
+                left: 50%;
+                bottom: 1.25rem;
+                transform: translateX(-50%) translateY(8px);
+                z-index: 9500;
+                background-color: rgba(20, 16, 14, 0.94);
+                border: 1px solid #FC7138;
+                border-radius: 999px;
+                padding: 0.55rem 1.25rem;
+                color: #FBF7EE;
+                font-size: 0.92rem;
+                font-weight: 600;
+                line-height: 1.3;
+                white-space: nowrap;
+                box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.35s ease, transform 0.35s ease;
+            }
+            .bandeau-noel-ee.visible {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0);
+            }
+            @media (max-width: 768px) {
+                html.zeste-noel-actif [data-testid="stHorizontalBlock"]:has(.nav-logo) {
+                    margin-bottom: 0.65rem;
+                }
+                .nav-guirlande-noel {
+                    left: 10px;
+                    right: 10px;
+                    bottom: -21px;
+                    height: 24px;
+                }
+                .nav-guirlande-arc {
+                    height: 24px;
+                }
+                .nav-guirlande-fil {
+                    height: 18px;
+                }
+                .nav-ampoule-item {
+                    width: 8px;
+                    height: 13px;
+                }
+                .nav-ampoule-1,
+                .nav-ampoule-5 {
+                    top: 7.5px;
+                }
+                .nav-ampoule-2,
+                .nav-ampoule-4 {
+                    top: 13.5px;
+                }
+                .nav-ampoule-3 {
+                    top: 15.5px;
+                }
+                .nav-ampoule-halo {
+                    top: 8px;
+                    width: 14px;
+                    height: 14px;
+                    opacity: 0.24;
+                    filter: blur(3px);
+                }
+                .nav-ampoule-svg {
+                    width: 8px;
+                    height: 13px;
+                }
+                .nav-guirlande-arc:nth-child(n+5),
+                .hero-sapins-noel,
+                .hero-deco-desktop-only {
+                    display: none !important;
+                }
+                .hero-branches-noel svg {
+                    width: 215px;
+                    height: 128px;
+                }
+            }
+            @media (max-width: 480px) {
+                .bandeau-noel-ee {
+                    max-width: calc(100vw - 1.5rem);
+                    white-space: normal;
+                    text-align: center;
+                    font-size: 0.85rem;
+                }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .zeste-neige-canvas {
+                    display: none !important;
+                }
+                .nav-ampoule-item,
+                .hero-deco-pendule {
+                    animation: none !important;
+                }
+                .bandeau-noel-ee {
+                    transition: none;
+                    transform: translateX(-50%);
+                }
+            }
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
 
 
 # Configuration générale de la page Streamlit (sans barre latérale, favicon SVG avec secours emoji)
@@ -2223,7 +2682,8 @@ def afficher_hero_affiche(film, mode_fiche=False, film_contexte=None, page_conte
             if affiche_valide
             else '<div class="hero-fond-sans-affiche"></div>'
         )
-        st.markdown(f'{fond_html}<div class="hero-voile"></div>', unsafe_allow_html=True)
+        deco_html = f"{SVG_HERO_BRANCHES_NOEL}{SVG_HERO_SAPINS_NOEL}" if MODE_NOEL_DISPONIBLE else ""
+        st.markdown(f'{fond_html}<div class="hero-voile"></div>{deco_html}', unsafe_allow_html=True)
 
         with st.container(horizontal=True, vertical_alignment="center", key="hero_contenu"):
             if mode_fiche:
@@ -2569,6 +3029,7 @@ def injecter_sons(sons_actifs):
                 }}
                 return {{ ctx: parentWin.__zesteContexteAudio, sortie: parentWin.__zesteEntreeAudio }};
             }}
+            parentWin.__zesteObtenirChaineAudio = obtenirChaineAudio;
 
             // Génère un tampon de bruit blanc mono de durée choisie (en secondes)
             function creerSourceBruit(ctx, dureeSecondes) {{
@@ -2770,6 +3231,16 @@ def injecter_gestion_favoris():
             const SVG_COEUR_PLEIN = __SVG_COEUR_PLEIN__;
             const SVG_COEUR_VIDE = __SVG_COEUR_VIDE__;
             const CATEGORIES_VALIDES = __CATEGORIES_VALIDES__;
+            const MODE_NOEL_DISPONIBLE = __MODE_NOEL_DISPONIBLE__;
+
+            function lireModeNoelActif() {
+                if (!MODE_NOEL_DISPONIBLE) return false;
+                try {
+                    return parentWin.localStorage.getItem("zeste_mode_noel") === "1";
+                } catch (err) {
+                    return false;
+                }
+            }
 
             function lireFavorisDepuisSearch(searchStr) {
                 const params = new URLSearchParams(searchStr || "");
@@ -2790,7 +3261,10 @@ def injecter_gestion_favoris():
             function lireEtatDepuisUrl(searchStr) {
                 const params = new URLSearchParams(searchStr || parentWin.location.search || "");
                 const catBrute = (params.get("categorie") || "").trim();
-                const categorie = CATEGORIES_VALIDES.includes(catBrute) ? catBrute : "incontournables";
+                const catAutorisee =
+                    CATEGORIES_VALIDES.includes(catBrute) &&
+                    (catBrute !== "noel" || lireModeNoelActif());
+                const categorie = catAutorisee ? catBrute : "incontournables";
                 const pageNum = parseInt(params.get("page_cat") || "1", 10);
                 const page_cat = Number.isFinite(pageNum) && pageNum >= 1 ? pageNum : 1;
                 return {
@@ -2989,6 +3463,10 @@ def injecter_gestion_favoris():
 
             function appliquerEtatAuDom(etat) {
                 if (!etat) return;
+                if (etat.categorie === "noel" && !lireModeNoelActif()) {
+                    etat.categorie = "incontournables";
+                    etat.page_cat = 1;
+                }
                 appliquerVueCategoriesDom(etat);
 
                 const nouveauSearch = construireSearchAvecEtat(
@@ -3076,6 +3554,7 @@ def injecter_gestion_favoris():
         .replace("__SVG_COEUR_PLEIN__", json.dumps(SVG_COEUR_PLEIN))
         .replace("__SVG_COEUR_VIDE__", json.dumps(SVG_COEUR_VIDE))
         .replace("__CATEGORIES_VALIDES__", json.dumps(sorted(CATEGORIES_ACCUEIL_VALIDES)))
+        .replace("__MODE_NOEL_DISPONIBLE__", "true" if MODE_NOEL_DISPONIBLE else "false")
     )
     components.html(script_html, height=0)
 
@@ -3350,6 +3829,571 @@ def injecter_lecteur_bande_annonce():
     components.html(script_html, height=0)
 
 
+def injecter_mode_noel():
+    """Injecte le déclencheur secret et la neige du mode Noël côté navigateur."""
+    components.html(
+        """
+        <script>
+        (function () {
+            const parentWin = window.parent;
+            if (!parentWin) return;
+            const doc = parentWin.document;
+            const CLE_MODE_NOEL = "zeste_mode_noel";
+            const CLASSE_NOEL = "zeste-noel-actif";
+            const MEDIA_REDUIT = parentWin.matchMedia("(prefers-reduced-motion: reduce)");
+
+            let animationId = null;
+            let observer = null;
+            let timerBandeau = null;
+            let clicsSecret = [];
+
+            function lireBoolStorage(cle, defaut) {
+                try {
+                    const val = parentWin.localStorage.getItem(cle);
+                    if (val === null) return defaut;
+                    return val === "1";
+                } catch (err) {
+                    return defaut;
+                }
+            }
+
+            function ecrireBoolStorage(cle, actif) {
+                try {
+                    parentWin.localStorage.setItem(cle, actif ? "1" : "0");
+                } catch (err) {}
+            }
+
+            let modeNoelActif = lireBoolStorage(CLE_MODE_NOEL, false);
+
+            function appliquerClasseModeNoel() {
+                doc.documentElement.classList.toggle(CLASSE_NOEL, modeNoelActif);
+            }
+
+            function cibleFloconsNormal() {
+                const largeur = parentWin.innerWidth || doc.documentElement.clientWidth || 1280;
+                return largeur <= 768 ? 70 : 140;
+            }
+
+            function creerSvgNoel(balise, attrs) {
+                const el = doc.createElementNS("http://www.w3.org/2000/svg", balise);
+                for (const cle in attrs) {
+                    el.setAttribute(cle, attrs[cle]);
+                }
+                return el;
+            }
+
+            function assurerGuirlandeNavbar() {
+                const navbar = doc.querySelector('[data-testid="stHorizontalBlock"]:has(.nav-logo)');
+                if (!navbar) return;
+                if (navbar.querySelector(":scope > #zeste-guirlande-noel")) return;
+
+                const ancien = doc.getElementById("zeste-guirlande-noel");
+                if (ancien) ancien.remove();
+
+                const guirlande = doc.createElement("div");
+                guirlande.id = "zeste-guirlande-noel";
+                guirlande.className = "nav-guirlande-noel";
+                guirlande.setAttribute("aria-hidden", "true");
+
+                const couleurs = ["#FFC979", "#FC7138", "#FBF1E3", "#4FB8A8"];
+                const nbArcs = 7;
+
+                for (let a = 0; a < nbArcs; a++) {
+                    const arc = doc.createElement("div");
+                    arc.className = "nav-guirlande-arc";
+
+                    const filSvg = creerSvgNoel("svg", {
+                        class: "nav-guirlande-fil",
+                        viewBox: "0 0 100 38",
+                        preserveAspectRatio: "none",
+                    });
+                    filSvg.appendChild(
+                        creerSvgNoel("path", {
+                            d: "M 0 2 Q 50 66 100 2",
+                            fill: "none",
+                            stroke: "#5C493C",
+                            "stroke-width": "1.5",
+                            "vector-effect": "non-scaling-stroke",
+                        })
+                    );
+                    arc.appendChild(filSvg);
+
+                    for (let b = 0; b < 5; b++) {
+                        const couleur = couleurs[(a * 5 + b) % couleurs.length];
+                        const item = doc.createElement("div");
+                        item.className = "nav-ampoule-item nav-ampoule-" + (b + 1);
+
+                        const duree = (2.0 + Math.random() * 1.5).toFixed(2) + "s";
+                        const delai = (-(Math.random() * 3.5)).toFixed(2) + "s";
+                        item.style.animationDuration = duree;
+                        item.style.animationDelay = delai;
+
+                        const halo = doc.createElement("span");
+                        halo.className = "nav-ampoule-halo";
+                        halo.style.backgroundColor = couleur;
+                        item.appendChild(halo);
+
+                        const ampoule = creerSvgNoel("svg", {
+                            class: "nav-ampoule-svg",
+                            viewBox: "0 0 10 16",
+                            width: "10",
+                            height: "16",
+                        });
+                        ampoule.appendChild(
+                            creerSvgNoel("rect", {
+                                x: "3",
+                                y: "0.3",
+                                width: "4",
+                                height: "3.1",
+                                rx: "0.8",
+                                fill: "#7A6A5C",
+                            })
+                        );
+                        ampoule.appendChild(
+                            creerSvgNoel("rect", {
+                                x: "2.6",
+                                y: "2.8",
+                                width: "4.8",
+                                height: "0.9",
+                                rx: "0.4",
+                                fill: "#9B8A7A",
+                            })
+                        );
+                        ampoule.appendChild(
+                            creerSvgNoel("path", {
+                                d: "M5 3.4 C7.7 6.3 9.2 9.0 9.2 11.4 C9.2 13.8 7.3 15.6 5 15.6 C2.7 15.6 0.8 13.8 0.8 11.4 C0.8 9.0 2.3 6.3 5 3.4 Z",
+                                fill: couleur,
+                            })
+                        );
+                        ampoule.appendChild(
+                            creerSvgNoel("ellipse", {
+                                cx: "3.7",
+                                cy: "9.8",
+                                rx: "0.95",
+                                ry: "2.0",
+                                transform: "rotate(-12 3.7 9.8)",
+                                fill: "#FFFFFF",
+                                opacity: "0.45",
+                            })
+                        );
+                        item.appendChild(ampoule);
+                        arc.appendChild(item);
+                    }
+
+                    guirlande.appendChild(arc);
+                }
+
+                navbar.appendChild(guirlande);
+            }
+
+            function assurerDecorationsNoel() {
+                if (!modeNoelActif) return;
+                const anciensSapins = doc.getElementById("zeste-sapins-noel");
+                if (anciensSapins) anciensSapins.remove();
+                assurerGuirlandeNavbar();
+            }
+
+            function obtenirOuCreerCanvas() {
+                let canvas = doc.getElementById("zeste-neige-canvas");
+                if (!canvas) {
+                    canvas = doc.createElement("canvas");
+                    canvas.id = "zeste-neige-canvas";
+                    canvas.className = "zeste-neige-canvas";
+                    canvas.setAttribute("aria-hidden", "true");
+                    doc.body.appendChild(canvas);
+                }
+                return canvas;
+            }
+
+            function redimensionnerCanvas(canvas) {
+                const dpr = Math.min(parentWin.devicePixelRatio || 1, 2);
+                const w = parentWin.innerWidth || doc.documentElement.clientWidth || 1280;
+                const h = parentWin.innerHeight || doc.documentElement.clientHeight || 720;
+                canvas.width = Math.floor(w * dpr);
+                canvas.height = Math.floor(h * dpr);
+                const ctx = canvas.getContext("2d");
+                if (ctx) {
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+                return { w: w, h: h };
+            }
+
+            function creerFlocon(w, h, enHaut) {
+                // ~18 % de flocons au premier plan : plus gros (3,1–4 px), plus opaques et plus lents
+                const premierPlan = Math.random() < 0.18;
+                return {
+                    x: Math.random() * w,
+                    y: enHaut ? -12 - Math.random() * 40 : Math.random() * h,
+                    r: premierPlan ? 3.1 + Math.random() * 0.9 : 1.5 + Math.random() * 1.4,
+                    vy: premierPlan ? 0.25 + Math.random() * 0.18 : 0.45 + Math.random() * 0.5,
+                    vxBase: (Math.random() - 0.5) * (premierPlan ? 0.14 : 0.22),
+                    phase: Math.random() * Math.PI * 2,
+                    freq: 0.01 + Math.random() * 0.014,
+                    amp: premierPlan ? 0.18 + Math.random() * 0.28 : 0.28 + Math.random() * 0.45,
+                    opacite: premierPlan ? 0.65 + Math.random() * 0.2 : 0.35 + Math.random() * 0.32,
+                };
+            }
+
+            let flocons = [];
+            let dims = { w: 1280, h: 720 };
+
+            function peuplerFlocons(cibleFlocons) {
+                const canvas = obtenirOuCreerCanvas();
+                dims = redimensionnerCanvas(canvas);
+                const dejaPeuple = flocons.length > 0;
+                while (flocons.length < cibleFlocons) {
+                    flocons.push(creerFlocon(dims.w, dims.h, dejaPeuple));
+                }
+                if (flocons.length > cibleFlocons) {
+                    flocons.length = cibleFlocons;
+                }
+            }
+
+            function lecteurVideoOuvert() {
+                return Boolean(doc.querySelector(".lecteur-ba-calque:not([hidden])"));
+            }
+
+            function doitAnimer() {
+                if (!modeNoelActif) return false;
+                if (MEDIA_REDUIT.matches) return false;
+                if (doc.hidden || lecteurVideoOuvert()) return false;
+                return true;
+            }
+
+            function arreterBoucle(effacerCanvas) {
+                if (animationId !== null) {
+                    parentWin.cancelAnimationFrame(animationId);
+                    animationId = null;
+                }
+                if (effacerCanvas) {
+                    const canvas = doc.getElementById("zeste-neige-canvas");
+                    if (canvas) {
+                        const ctx = canvas.getContext("2d");
+                        if (ctx) {
+                            ctx.clearRect(0, 0, dims.w, dims.h);
+                        }
+                    }
+                }
+            }
+
+            function boucleNeige() {
+                if (!doitAnimer()) {
+                    arreterBoucle(!modeNoelActif);
+                    return;
+                }
+                const canvas = obtenirOuCreerCanvas();
+                const ctx = canvas.getContext("2d");
+                if (!ctx) return;
+
+                ctx.clearRect(0, 0, dims.w, dims.h);
+
+                for (let i = 0; i < flocons.length; i++) {
+                    const p = flocons[i];
+                    p.phase += p.freq;
+                    p.x += p.vxBase + Math.sin(p.phase) * p.amp;
+                    p.y += p.vy;
+
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fillStyle = "rgba(255, 255, 255, " + p.opacite.toFixed(2) + ")";
+                    ctx.fill();
+
+                    if (p.y > dims.h + 24) {
+                        p.y = -14;
+                        p.x = Math.random() * dims.w;
+                    }
+                    if (p.x > dims.w + 20) p.x = -20;
+                    if (p.x < -20) p.x = dims.w + 20;
+                }
+
+                animationId = parentWin.requestAnimationFrame(boucleNeige);
+            }
+
+            function synchroniserAnimation() {
+                if (modeNoelActif) {
+                    assurerDecorationsNoel();
+                }
+                if (doitAnimer()) {
+                    if (flocons.length === 0) {
+                        peuplerFlocons(cibleFloconsNormal());
+                    }
+                    if (animationId === null) {
+                        animationId = parentWin.requestAnimationFrame(boucleNeige);
+                    }
+                } else {
+                    arreterBoucle(!modeNoelActif);
+                }
+            }
+
+            function afficherBandeauMessage(texte, dureeMs) {
+                let bandeau = doc.getElementById("zeste-bandeau-noel-ee");
+                if (!bandeau) {
+                    bandeau = doc.createElement("div");
+                    bandeau.id = "zeste-bandeau-noel-ee";
+                    bandeau.className = "bandeau-noel-ee";
+                    bandeau.setAttribute("role", "status");
+                    bandeau.setAttribute("aria-live", "polite");
+                    doc.body.appendChild(bandeau);
+                }
+                bandeau.textContent = texte;
+                bandeau.classList.add("visible");
+                if (timerBandeau) parentWin.clearTimeout(timerBandeau);
+                timerBandeau = parentWin.setTimeout(function () {
+                    bandeau.classList.remove("visible");
+                }, dureeMs);
+            }
+
+            function mesurerEspaceNavbar() {
+                const navbar = doc.querySelector('[data-testid="stHorizontalBlock"]:has(.nav-logo)');
+                if (!navbar) return null;
+                const logoWrap = navbar.querySelector(".nav-logo-wrap") || navbar.querySelector("a.nav-logo");
+                const colRecherche = navbar.querySelector(":scope > div:nth-child(2)");
+                if (!logoWrap || !colRecherche) return null;
+                const navRect = navbar.getBoundingClientRect();
+                const logoRect = logoWrap.getBoundingClientRect();
+                const searchRect = colRecherche.getBoundingClientRect();
+                return {
+                    navbar: navbar,
+                    navRect: navRect,
+                    logoRect: logoRect,
+                    searchRect: searchRect,
+                    largeurEspace: searchRect.left - logoRect.right,
+                };
+            }
+
+            function estDansZoneSecrete(e) {
+                const cible = e.target;
+                if (cible && cible.closest && cible.closest("a, button, input, iframe")) {
+                    return false;
+                }
+                const mesures = mesurerEspaceNavbar();
+                const largeurFenetre = parentWin.innerWidth || doc.documentElement.clientWidth || 1280;
+                const espaceSuffisant =
+                    largeurFenetre > 768 &&
+                    mesures &&
+                    Math.abs(mesures.logoRect.top - mesures.searchRect.top) < 30 &&
+                    mesures.largeurEspace >= 24;
+
+                if (espaceSuffisant) {
+                    return (
+                        e.clientX > mesures.logoRect.right + 4 &&
+                        e.clientX < mesures.searchRect.left - 4 &&
+                        e.clientY >= mesures.navRect.top &&
+                        e.clientY <= mesures.navRect.bottom
+                    );
+                }
+                return Boolean(cible && cible.closest && cible.closest(".pied-marque-secret"));
+            }
+
+            function jouerCarillonBasculeNoel(active) {
+                if (!parentWin.__zesteSonsActifs) return;
+                if (typeof parentWin.__zesteObtenirChaineAudio !== "function") return;
+                const chaine = parentWin.__zesteObtenirChaineAudio();
+                if (!chaine || !chaine.ctx || !chaine.sortie) return;
+
+                const ctx = chaine.ctx;
+                const sortie = chaine.sortie;
+                // « Jingle Bells » (1857, domaine public), octave aiguë
+                const DO6 = 1046.5;
+                const RE6 = 1174.66;
+                const MI6 = 1318.51;
+                const SOL6 = 1567.98;
+                const NOIRE = 0.165;
+
+                const sequence = active
+                    ? [
+                        [0, MI6, 1], [1, MI6, 1], [2, MI6, 2],
+                        [4, MI6, 1], [5, SOL6, 1], [6, DO6, 1.5], [7.5, RE6, 0.5], [8, MI6, 3.6],
+                    ]
+                    : [
+                        [0, MI6, 1], [1, MI6, 1], [2, MI6, 2],
+                    ];
+
+                const gainNote = active ? 0.115 : 0.065;
+                const volGrelot = active ? 0.04 : 0.02;
+                const nbTemps = active ? 9 : 4;
+                const t0 = ctx.currentTime + 0.02;
+
+                // Tampon unique de grelot (bruit blanc court filtré aigu) rejoué sur chaque temps
+                const dureeGrelot = 0.045;
+                const nbEchantillons = Math.max(1, Math.floor(ctx.sampleRate * dureeGrelot));
+                const tamponGrelot = ctx.createBuffer(1, nbEchantillons, ctx.sampleRate);
+                const canal = tamponGrelot.getChannelData(0);
+                for (let i = 0; i < nbEchantillons; i++) {
+                    canal[i] = Math.random() * 2 - 1;
+                }
+
+                for (let k = 0; k < nbTemps; k++) {
+                    const tBeat = t0 + k * NOIRE;
+                    const src = ctx.createBufferSource();
+                    src.buffer = tamponGrelot;
+
+                    const filtre = ctx.createBiquadFilter();
+                    filtre.type = "bandpass";
+                    filtre.frequency.setValueAtTime(6500, tBeat);
+                    filtre.Q.setValueAtTime(3.2, tBeat);
+
+                    const gainGrelot = ctx.createGain();
+                    gainGrelot.gain.setValueAtTime(0.0001, tBeat);
+                    gainGrelot.gain.linearRampToValueAtTime(volGrelot, tBeat + 0.004);
+                    gainGrelot.gain.exponentialRampToValueAtTime(0.0001, tBeat + dureeGrelot);
+
+                    src.connect(filtre);
+                    filtre.connect(gainGrelot);
+                    gainGrelot.connect(sortie);
+                    src.start(tBeat);
+                    src.stop(tBeat + dureeGrelot);
+                }
+
+                for (let i = 0; i < sequence.length; i++) {
+                    const debut = t0 + sequence[i][0] * NOIRE;
+                    const freq = sequence[i][1];
+                    const duree = Math.max(0.2, sequence[i][2] * NOIRE * 1.15);
+
+                    const porteur = ctx.createOscillator();
+                    const modulateur = ctx.createOscillator();
+                    const gainMod = ctx.createGain();
+                    const gainEnv = ctx.createGain();
+
+                    porteur.type = "sine";
+                    porteur.frequency.setValueAtTime(freq, debut);
+
+                    modulateur.type = "sine";
+                    modulateur.frequency.setValueAtTime(freq * 2.0, debut);
+                    gainMod.gain.setValueAtTime(freq * (active ? 0.42 : 0.25), debut);
+                    gainMod.gain.exponentialRampToValueAtTime(0.001, debut + 0.11);
+
+                    modulateur.connect(gainMod);
+                    gainMod.connect(porteur.frequency);
+
+                    gainEnv.gain.setValueAtTime(0.0001, debut);
+                    gainEnv.gain.linearRampToValueAtTime(gainNote, debut + 0.008);
+                    gainEnv.gain.exponentialRampToValueAtTime(0.0001, debut + duree);
+
+                    porteur.connect(gainEnv);
+                    gainEnv.connect(sortie);
+
+                    modulateur.start(debut);
+                    modulateur.stop(debut + 0.13);
+                    porteur.start(debut);
+                    porteur.stop(debut + duree + 0.02);
+                }
+            }
+
+            function basculerModeNoel() {
+                modeNoelActif = !modeNoelActif;
+                ecrireBoolStorage(CLE_MODE_NOEL, modeNoelActif);
+                appliquerClasseModeNoel();
+                if (!modeNoelActif) {
+                    flocons = [];
+                } else {
+                    peuplerFlocons(cibleFloconsNormal());
+                }
+                synchroniserAnimation();
+
+                const sync = parentWin.__zesteSyncNavigation;
+                if (sync) {
+                    const params = new URLSearchParams(parentWin.location.search);
+                    const surAccueil =
+                        !params.get("film") &&
+                        params.get("page") !== "ma-liste" &&
+                        Boolean(doc.querySelector(".accueil-categories-conteneur"));
+                    const etat = parentWin.__zesteEtatNavigation || sync.lireEtatDepuisUrl();
+                    if (modeNoelActif) {
+                        if (surAccueil) {
+                            etat.categorie = "noel";
+                            etat.page_cat = 1;
+                        }
+                    } else if (etat.categorie === "noel") {
+                        etat.categorie = "incontournables";
+                        etat.page_cat = 1;
+                    }
+                    parentWin.__zesteEtatNavigation = etat;
+                    sync.appliquerEtatAuDom(etat);
+                }
+
+                jouerCarillonBasculeNoel(modeNoelActif);
+                afficherBandeauMessage(
+                    modeNoelActif ? "Mode Noël activé" : "Mode Noël désactivé",
+                    2500
+                );
+            }
+
+            function surMouseDownSecret(e) {
+                if (estDansZoneSecrete(e)) {
+                    e.preventDefault();
+                }
+            }
+
+            function surClicNoel(e) {
+                if (!estDansZoneSecrete(e)) return;
+                const sel = parentWin.getSelection ? parentWin.getSelection() : null;
+                if (sel && sel.removeAllRanges) sel.removeAllRanges();
+                const maintenantSecret = performance.now();
+                clicsSecret = clicsSecret.filter(function (t) {
+                    return maintenantSecret - t <= 1500;
+                });
+                clicsSecret.push(maintenantSecret);
+                if (clicsSecret.length >= 3) {
+                    clicsSecret = [];
+                    basculerModeNoel();
+                }
+            }
+
+            function surResize() {
+                const canvas = doc.getElementById("zeste-neige-canvas");
+                if (canvas) {
+                    dims = redimensionnerCanvas(canvas);
+                }
+                if (modeNoelActif) {
+                    peuplerFlocons(cibleFloconsNormal());
+                }
+            }
+
+            if (parentWin.__zesteNoelNettoyage) {
+                parentWin.__zesteNoelNettoyage();
+            }
+
+            doc.addEventListener("mousedown", surMouseDownSecret, false);
+            doc.addEventListener("click", surClicNoel, false);
+            doc.addEventListener("visibilitychange", synchroniserAnimation);
+            parentWin.addEventListener("resize", surResize);
+            if (MEDIA_REDUIT.addEventListener) {
+                MEDIA_REDUIT.addEventListener("change", synchroniserAnimation);
+            }
+
+            if (typeof MutationObserver !== "undefined") {
+                observer = new MutationObserver(synchroniserAnimation);
+                observer.observe(doc.body, {
+                    childList: true,
+                    subtree: true,
+                    attributes: true,
+                    attributeFilter: ["hidden"],
+                });
+            }
+
+            parentWin.__zesteNoelNettoyage = function () {
+                arreterBoucle(true);
+                if (timerBandeau) parentWin.clearTimeout(timerBandeau);
+                if (observer) observer.disconnect();
+                doc.removeEventListener("mousedown", surMouseDownSecret, false);
+                doc.removeEventListener("click", surClicNoel, false);
+                doc.removeEventListener("visibilitychange", synchroniserAnimation);
+                parentWin.removeEventListener("resize", surResize);
+                if (MEDIA_REDUIT.removeEventListener) {
+                    MEDIA_REDUIT.removeEventListener("change", synchroniserAnimation);
+                }
+            };
+
+            appliquerClasseModeNoel();
+            synchroniserAnimation();
+        })();
+        </script>
+        """,
+        height=0,
+    )
+
+
 # 1. Barre de navigation sombre commune à toutes les pages
 col_logo, col_recherche, col_ma_liste, col_hasard, col_son = st.columns(
     [2.05, 3.85, 1.25, 1.4, 0.45],
@@ -3358,10 +4402,15 @@ col_logo, col_recherche, col_ma_liste, col_hasard, col_son = st.columns(
 
 with col_logo:
     url_logo = html.escape(lien_interne(), quote=True)
+    if MODE_NOEL_DISPONIBLE:
+        mascotte_html = f'<span class="nav-logo-mascotte">{SVG_ORANGE}{SVG_ORANGE_NOEL}</span>'
+    else:
+        mascotte_html = SVG_ORANGE
+    texte_logo_html = f"<span>{html.escape(NOM_CINEMA)}</span>"
     st.markdown(
         '<div class="nav-logo-wrap">'
         f'<a class="nav-logo" href="{url_logo}" target="_self">'
-        f'<span class="nav-logo-contenu">{SVG_ORANGE}<span>{html.escape(NOM_CINEMA)}</span></span>'
+        f'<span class="nav-logo-contenu">{mascotte_html}{texte_logo_html}</span>'
         "</a></div>",
         unsafe_allow_html=True,
     )
@@ -3454,7 +4503,7 @@ elif page_active == "accueil":
         id_hero = str(data.iloc[pos_affiche]["id_imdb"])
         afficher_hero_affiche(data.iloc[pos_affiche])
 
-    # Sous-ensembles des 3 catégories (jusqu'à 20 films chacun, sans le film à l'affiche)
+    # Sous-ensembles des catégories (jusqu'à 20 films chacun, sans le film à l'affiche)
     masque_famille = data["genres"].str.contains("Family", na=False) | data[
         "genres"
     ].str.contains("Animation", na=False)
@@ -3463,6 +4512,9 @@ elif page_active == "accueil":
         ("fr", "Comédies françaises cultes", data[data["langue_originale"] == "fr"]),
         ("famille", "Pour toute la famille", data[masque_famille]),
     ]
+    if MODE_NOEL_DISPONIBLE:
+        df_noel = data[data["id_imdb"].astype(str).isin(FILMS_NOEL)]
+        categories = [("noel", "Sélection de Noël", df_noel)] + categories
 
     films_par_categorie = {
         cle: obtenir_films_categorie(df_cat, id_exclu=id_hero, limite=20)
@@ -3475,10 +4527,19 @@ elif page_active == "accueil":
     st.session_state["page_categorie"] = page_courante
 
     # Barre des pastilles de catégorie à gauche + pagination ‹ 1 / 5 › à droite (liens internes)
-    cols_cat = st.columns([1.7, 2.25, 1.9, 2.9, 0.4, 0.55, 0.4], vertical_alignment="center")
-    for col_cat, (cle, libelle, _) in zip(cols_cat[:3], categories):
+    if MODE_NOEL_DISPONIBLE:
+        cols_cat = st.columns([1.85, 1.7, 2.25, 1.9, 1.5, 0.4, 0.55, 0.4], vertical_alignment="center")
+        nb_cols_cat = 4
+        idx_prec, idx_ind, idx_suiv = 5, 6, 7
+    else:
+        cols_cat = st.columns([1.7, 2.25, 1.9, 2.9, 0.4, 0.55, 0.4], vertical_alignment="center")
+        nb_cols_cat = 3
+        idx_prec, idx_ind, idx_suiv = 4, 5, 6
+
+    for col_cat, (cle, libelle, _) in zip(cols_cat[:nb_cols_cat], categories):
         with col_cat:
-            st.markdown('<span class="ancrage-cat"></span>', unsafe_allow_html=True)
+            classe_ancrage = "ancrage-cat ancrage-cat-noel" if cle == "noel" else "ancrage-cat"
+            st.markdown(f'<span class="{classe_ancrage}"></span>', unsafe_allow_html=True)
             url_cat = html.escape(lien_interne(categorie=cle, page_cat=0), quote=True)
             classe_cat = "cat-lien actif" if cle == categorie_active else "cat-lien"
             st.markdown(
@@ -3488,7 +4549,7 @@ elif page_active == "accueil":
                 unsafe_allow_html=True,
             )
 
-    with cols_cat[4]:
+    with cols_cat[idx_prec]:
         st.markdown('<span class="ancrage-nav-page"></span>', unsafe_allow_html=True)
         prec_desactive = page_courante <= 0
         url_prec = html.escape(lien_interne(page_cat=max(0, page_courante - 1)), quote=True)
@@ -3502,14 +4563,14 @@ elif page_active == "accueil":
             unsafe_allow_html=True,
         )
 
-    with cols_cat[5]:
+    with cols_cat[idx_ind]:
         st.markdown('<span class="ancrage-nav-page"></span>', unsafe_allow_html=True)
         st.markdown(
             f'<div class="indicateur-page">{page_courante + 1} / {nb_pages}</div>',
             unsafe_allow_html=True,
         )
 
-    with cols_cat[6]:
+    with cols_cat[idx_suiv]:
         st.markdown('<span class="ancrage-nav-page"></span>', unsafe_allow_html=True)
         suiv_desactive = page_courante >= nb_pages - 1
         url_suiv = html.escape(
@@ -3571,9 +4632,14 @@ else:
     )
 
 # Pied de page discret tout en bas à droite
+marque_pied = (
+    '<span class="pied-marque-secret">Zeste d\'humour</span>'
+    if MODE_NOEL_DISPONIBLE
+    else "Zeste d'humour"
+)
 st.markdown(
     '<div class="pied-de-page">'
-    "Zeste d'humour · 123 Rue de la Comédie, 76000 Rouen · Données : IMDb et TMDB · Projet Wild Code School"
+    f"{marque_pied} · 123 Rue de la Comédie, 76000 Rouen · Données : IMDb et TMDB · Projet Wild Code School"
     "</div>",
     unsafe_allow_html=True,
 )
@@ -3583,3 +4649,5 @@ injecter_sons(st.session_state["sons_actifs"])
 injecter_gestion_favoris()
 injecter_navigation_categories()
 injecter_lecteur_bande_annonce()
+if MODE_NOEL_DISPONIBLE:
+    injecter_mode_noel()
