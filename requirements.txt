@@ -33,4 +33,3 @@ seaborn==0.13.2
 matplotlib==3.11.2
 streamlit==1.67.0
 streamlit-searchbox==0.1.24
-argostranslate==1.11.0
