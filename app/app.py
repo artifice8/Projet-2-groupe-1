@@ -1680,13 +1680,7 @@ def appliquer_style():
             flex: 1 1 auto;
             width: auto;
             min-width: 0;
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            margin-right: 0.45rem;
-        }
-        [data-testid="stHorizontalBlock"]:has(.ancrage-cat) > div:has(.ancrage-cat-programme) [data-testid="stMarkdownContainer"] {
-            margin-bottom: 0 !important;
+            margin-right: 4px;
         }
         [data-testid="stHorizontalBlock"]:has(.ancrage-cat) > div:has(.ancrage-cat-programme) p {
             justify-content: flex-end;
@@ -1696,20 +1690,35 @@ def appliquer_style():
         }
         a.accueil-lien-programme,
         a.accueil-lien-programme:visited {
+            box-sizing: border-box;
             display: inline-flex;
             align-items: center;
-            font-size: clamp(0.78rem, 1.35vh, 0.88rem);
-            font-weight: 600;
+            justify-content: center;
+            gap: 0.45rem;
+            height: 2.75rem;
+            min-height: 2.75rem;
+            padding: 0 0.9rem;
+            border-radius: 999px;
+            border: 1px solid #4a3e36;
+            background-color: transparent;
+            font-size: 13px;
+            font-weight: 700;
             line-height: 1;
-            color: #CBBFAD;
+            color: #d8c8b6;
             text-decoration: none;
             white-space: nowrap;
-            transition: color 0.15s ease;
+            transition: border-color 0.15s ease, color 0.15s ease;
+        }
+        a.accueil-lien-programme svg {
+            display: block;
+            width: 15px;
+            height: 15px;
+            flex-shrink: 0;
         }
         a.accueil-lien-programme:hover {
+            border-color: #FC7138;
             color: #FC7138;
-            text-decoration: underline;
-            text-underline-offset: 3px;
+            text-decoration: none;
         }
         [data-testid="stHorizontalBlock"]:has(.ancrage-cat) p {
             margin: 0;
@@ -3195,11 +3204,14 @@ def appliquer_style():
         .programme-carte-infos {
             flex: 1 1 0%;
             min-width: 0;
+            min-height: 0;
+            height: 100%;
             display: flex;
             flex-direction: column;
             gap: clamp(3px, 0.45vh, 5px);
         }
         .programme-etiquette {
+            flex: none;
             display: inline-block;
             align-self: flex-start;
             width: fit-content;
@@ -3216,6 +3228,7 @@ def appliquer_style():
         }
         a.programme-carte-titre,
         a.programme-carte-titre:visited {
+            flex: none;
             font-family: 'PT Sans Narrow', sans-serif;
             font-size: clamp(20px, 1.7vw, 27px);
             font-weight: 700;
@@ -3231,6 +3244,7 @@ def appliquer_style():
             color: #FC7138;
         }
         .programme-carte-meta {
+            flex: none;
             color: #CBBFAD;
             font-size: clamp(12.5px, 0.9vw, 14px);
             line-height: 1.25;
@@ -3239,6 +3253,7 @@ def appliquer_style():
             text-overflow: ellipsis;
         }
         .programme-carte-genres {
+            flex: none;
             display: flex;
             flex-wrap: wrap;
             gap: 4px;
@@ -3252,16 +3267,22 @@ def appliquer_style():
             white-space: nowrap;
         }
         .programme-carte-resume {
-            color: #BFB3A3;
-            font-size: clamp(12.5px, 0.86vw, 13.5px);
-            line-height: 1.32;
-            margin-top: 2px;
-            display: -webkit-box;
-            -webkit-line-clamp: var(--resume-lignes, 2);
-            -webkit-box-orient: vertical;
+            flex: 1 1 auto;
+            min-height: 0;
             overflow: hidden;
+            color: #cbbba9;
+            font-size: clamp(13.5px, 0.85vw, 16px);
+            line-height: 1.5;
+            margin-top: 2px;
+            -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.8em), transparent 100%);
+            mask-image: linear-gradient(to bottom, #000 calc(100% - 2.8em), transparent 100%);
+        }
+        .programme-carte-resume.est-complet {
+            -webkit-mask-image: none;
+            mask-image: none;
         }
         .programme-carte-bas {
+            flex: none;
             margin-top: auto;
             padding-top: 6px;
             display: flex;
@@ -3364,6 +3385,15 @@ def appliquer_style():
             .programme-carte {
                 height: auto;
             }
+            .programme-carte-infos {
+                height: auto;
+            }
+            .programme-carte-resume {
+                flex: 0 0 auto;
+                overflow: visible;
+                -webkit-mask-image: none;
+                mask-image: none;
+            }
             .programme-carte-affiche-wrap {
                 height: auto;
                 width: clamp(104px, 11.8vw, 190px);
@@ -3384,6 +3414,15 @@ def appliquer_style():
             }
             .programme-carte {
                 height: auto;
+            }
+            .programme-carte-infos {
+                height: auto;
+            }
+            .programme-carte-resume {
+                flex: 0 0 auto;
+                overflow: visible;
+                -webkit-mask-image: none;
+                mask-image: none;
             }
             .programme-carte-affiche-wrap {
                 height: auto;
@@ -7627,28 +7666,20 @@ def injecter_navigation_programme():
                         }
                         return false;
                     };
-                    if (resume) {
-                        resume.style.display = "";
-                        resume.style.removeProperty("--resume-lignes");
-                    }
                     if (afficheWrap) {
                         afficheWrap.style.removeProperty("--affiche-h");
-                    }
-                    if (!depasse()) continue;
-                    if (resume) {
-                        for (let n = 2; n >= 1; n--) {
-                            resume.style.setProperty("--resume-lignes", String(n));
-                            if (!depasse()) break;
-                        }
-                        if (depasse()) {
-                            resume.style.display = "none";
-                        }
                     }
                     if (depasse() && afficheWrap) {
                         for (const pct of ["90%", "82%", "74%", "66%"]) {
                             afficheWrap.style.setProperty("--affiche-h", pct);
                             if (!depasse()) break;
                         }
+                    }
+                    if (resume) {
+                        resume.classList.toggle(
+                            "est-complet",
+                            resume.scrollHeight <= resume.clientHeight + 2
+                        );
                     }
                 }
             }
@@ -9348,7 +9379,7 @@ elif page_active == "accueil":
         url_prog_accueil = html.escape(lien_interne(page="programme"), quote=True)
         st.markdown(
             f'<a class="accueil-lien-programme" href="{url_prog_accueil}" target="_self">'
-            "<span>Voir tout le programme →</span>"
+            f"{SVG_PROGRAMME}<span>Programme complet</span>"
             "</a>",
             unsafe_allow_html=True,
         )
