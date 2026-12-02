@@ -71,6 +71,7 @@ MAX_FAVORIS = 50
 # Chemin vers le dossier des données propres (fonctionne quel que soit le dossier de lancement)
 DOSSIER = Path(__file__).parent.parent / "data" / "propre"
 FICHIER_RESUMES_FR = Path(__file__).parent / "resumes_fr.csv"
+FICHIER_RESUMES_FR_REVUS = Path(__file__).parent / "resumes_fr_revus.csv"
 FICHIER_EQUIPE = Path(__file__).parent / "equipe_films.csv"
 FICHIER_BANDES_ANNONCES = Path(__file__).parent / "bandes_annonces.csv"
 URL_BASE_AFFICHE = "https://image.tmdb.org/t/p/w500"
@@ -203,11 +204,17 @@ def creer_affiche_maison(titre, annee):
 
 
 def obtenir_resume(film):
-    """Retourne (texte_resume, est_en_anglais) en privilégiant le résumé français."""
+    """Retourne (texte_resume, est_en_anglais) : resumes_fr_revus, puis resumes_fr, puis anglais."""
     resume_en = "" if pd.isna(film.get("resume")) else str(film.get("resume")).strip()
+    resume_fr_revu = (
+        "" if pd.isna(film.get("resume_fr_revu")) else str(film.get("resume_fr_revu")).strip()
+    )
     resume_fr = "" if pd.isna(film.get("resume_fr")) else str(film.get("resume_fr")).strip()
 
-    # On utilise le résumé français s'il existe et diffère du texte anglais
+    # On privilégie les résumés revus, sinon resumes_fr.csv, sinon l'anglais
+    if resume_fr_revu != "" and resume_fr_revu != resume_en:
+        return resume_fr_revu, False
+
     if resume_fr != "" and resume_fr != resume_en:
         return resume_fr, False
 
@@ -1526,6 +1533,19 @@ appliquer_style()
 # Chargement des données et du modèle (mis en cache)
 data = charger_donnees()
 X, neighbors = entrainer_modele(data)
+
+# Si les résumés revus existent, on les joint au catalogue pour l'affichage uniquement
+# (la date de modification force Streamlit à relire le fichier s'il a été mis à jour)
+if FICHIER_RESUMES_FR_REVUS.exists():
+    resumes_fr_revus = (
+        charger_resumes_fr(
+            FICHIER_RESUMES_FR_REVUS,
+            FICHIER_RESUMES_FR_REVUS.stat().st_mtime,
+        )
+        .drop_duplicates(subset="id_imdb")
+        .rename(columns={"resume_fr": "resume_fr_revu"})
+    )
+    data = data.merge(resumes_fr_revus[["id_imdb", "resume_fr_revu"]], on="id_imdb", how="left")
 
 # Si les résumés traduits existent, on les joint au catalogue pour l'affichage uniquement
 # (la date de modification force Streamlit à relire le fichier s'il a été mis à jour)
