@@ -130,11 +130,11 @@ DUREE_A_L_AFFICHE_SECONDES = 120
 # Mode Noël secret : True = activable par 3 clics rapides dans la zone secrète (éteint par défaut) ;
 # False = aucun élément ni script de Noël n'est injecté (site strictement identique à la version sans Noël)
 MODE_NOEL_DISPONIBLE = True
-CATEGORIE_ACCUEIL_DEFAUT = "fr"
+CATEGORIE_ACCUEIL_DEFAUT = "affiche"
 CATEGORIES_ACCUEIL_VALIDES = (
-    {"noel", "incontournables", "fr", "famille"}
+    {"noel", "affiche", "incontournables", "fr", "famille"}
     if MODE_NOEL_DISPONIBLE
-    else {"incontournables", "fr", "famille"}
+    else {"affiche", "incontournables", "fr", "famille"}
 )
 FILMS_NOEL = (
     "tt0084555",
@@ -1659,7 +1659,8 @@ def appliquer_style():
 
         /* Barre des catégories façon streaming (texte souligné à gauche) et pagination ronde à droite */
         [data-testid="stElementContainer"]:has(.ancrage-cat),
-        [data-testid="stElementContainer"]:has(.ancrage-nav-page) {
+        [data-testid="stElementContainer"]:has(.ancrage-nav-page),
+        [data-testid="stElementContainer"]:has(.ancrage-cat-programme) {
             display: none;
         }
         [data-testid="stHorizontalBlock"]:has(.ancrage-cat) {
@@ -1674,6 +1675,41 @@ def appliquer_style():
         }
         [data-testid="stHorizontalBlock"]:has(.ancrage-cat) > div:has(.ancrage-cat) {
             margin-right: 1.1rem;
+        }
+        [data-testid="stHorizontalBlock"]:has(.ancrage-cat) > div:has(.ancrage-cat-programme) {
+            flex: 1 1 auto;
+            width: auto;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            margin-right: 0.45rem;
+        }
+        [data-testid="stHorizontalBlock"]:has(.ancrage-cat) > div:has(.ancrage-cat-programme) [data-testid="stMarkdownContainer"] {
+            margin-bottom: 0 !important;
+        }
+        [data-testid="stHorizontalBlock"]:has(.ancrage-cat) > div:has(.ancrage-cat-programme) p {
+            justify-content: flex-end;
+        }
+        [data-testid="stHorizontalBlock"]:has(.ancrage-cat):not(:has(a.cat-lien[data-categorie="affiche"].actif)) a.accueil-lien-programme {
+            display: none;
+        }
+        a.accueil-lien-programme,
+        a.accueil-lien-programme:visited {
+            display: inline-flex;
+            align-items: center;
+            font-size: clamp(0.78rem, 1.35vh, 0.88rem);
+            font-weight: 600;
+            line-height: 1;
+            color: #CBBFAD;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: color 0.15s ease;
+        }
+        a.accueil-lien-programme:hover {
+            color: #FC7138;
+            text-decoration: underline;
+            text-underline-offset: 3px;
         }
         [data-testid="stHorizontalBlock"]:has(.ancrage-cat) p {
             margin: 0;
@@ -1860,6 +1896,17 @@ def appliquer_style():
         }
         .carte-accueil-note {
             color: #FBF7EE;
+        }
+        .carte-accueil-seance {
+            flex-shrink: 0;
+            width: 100%;
+            font-size: clamp(0.74rem, 1.28vh, 0.84rem);
+            font-weight: 700;
+            line-height: 1.2;
+            color: #FC7138;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .carte-accueil-genres {
             flex-shrink: 0;
@@ -2943,43 +2990,45 @@ def appliquer_style():
             margin-bottom: 0 !important;
         }
         .programme-page {
-            --hauteur-haut: 186px;
+            --hauteur-haut: 222px;
             width: 100%;
             min-width: 0;
+            padding-top: 12px;
         }
-        .programme-barre-entete {
+        .programme-entete {
             display: flex;
             align-items: center;
             justify-content: space-between;
             flex-wrap: wrap;
-            gap: 8px 16px;
-            height: 50px;
-            margin: 0 0 10px 0;
+            gap: 10px 18px;
+            margin: 0 0 18px 0;
         }
         .programme-entete-titres {
             display: flex;
             flex-direction: column;
             justify-content: center;
-            gap: 2px;
+            gap: 8px;
             min-width: 0;
         }
         .programme-entete-titres h2 {
-            margin: 0;
-            font-size: clamp(24px, 2.2vw, 30px);
+            margin: 0 !important;
+            padding: 0 !important;
+            font-size: clamp(28px, 2.25vw, 36px);
             line-height: 1.04;
         }
-        .programme-sous-titre {
-            color: #CBBFAD;
-            font-size: 13px;
+        .programme-entete-titres p.programme-sous-titre {
+            color: #A89A8B;
+            font-size: clamp(13.5px, 0.96vw, 15px);
             font-weight: 600;
-            line-height: 16px;
-            margin: 0;
+            line-height: 1.2;
+            margin: 0 !important;
+            padding: 0 !important;
         }
         .programme-onglets {
             display: flex;
             flex-wrap: nowrap;
             align-items: stretch;
-            gap: 6px;
+            gap: 7px;
         }
         .programme-jour-onglet {
             box-sizing: border-box;
@@ -2987,11 +3036,11 @@ def appliquer_style():
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 1px;
-            height: 46px;
-            min-width: clamp(56px, 4.4vw, 72px);
-            padding: 4px 9px;
-            border-radius: 9px;
+            gap: 2px;
+            width: clamp(64px, 4.9vw, 78px);
+            height: 54px;
+            padding: 5px 6px;
+            border-radius: 10px;
             background-color: #2B2420;
             border: 1px solid #3E342E;
             color: #D8CEBE;
@@ -3012,21 +3061,28 @@ def appliquer_style():
             outline: 2px solid #FC7138;
             outline-offset: 2px;
         }
-        .programme-jour-nom {
-            font-size: 13px;
-            font-weight: 700;
-            line-height: 1.15;
-            white-space: nowrap;
-        }
         .programme-jour-tag {
-            font-size: 9.5px;
+            font-size: 10px;
             font-weight: 700;
-            color: #FC7138;
+            color: #9C8E80;
             text-transform: uppercase;
-            letter-spacing: 0.04em;
+            letter-spacing: 0.05em;
             line-height: 1.05;
         }
-        .programme-jour-onglet.actif .programme-jour-tag {
+        .programme-jour-nom {
+            font-size: 19px;
+            font-weight: 700;
+            line-height: 1.05;
+            white-space: nowrap;
+        }
+        .programme-jour-onglet.est-aujourd-hui .programme-jour-tag {
+            color: #FC7138;
+        }
+        .programme-jour-onglet.est-aujourd-hui .programme-jour-nom {
+            font-size: clamp(14px, 1vw, 16px);
+        }
+        .programme-jour-onglet.actif .programme-jour-tag,
+        .programme-jour-onglet.actif .programme-jour-nom {
             color: #1E1916;
         }
         .programme-jour-groupe[hidden] {
@@ -3048,9 +3104,9 @@ def appliquer_style():
         }
         .programme-grille {
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: repeat(var(--nb-cols, 4), minmax(0, 1fr));
             grid-template-rows: repeat(2, 1fr);
-            gap: 14px;
+            gap: 18px;
             width: 100%;
             height: calc(100vh - var(--hauteur-haut));
         }
@@ -3058,25 +3114,26 @@ def appliquer_style():
             box-sizing: border-box;
             display: flex;
             align-items: stretch;
-            gap: clamp(8px, 0.72vw, 14px);
+            gap: clamp(12px, 1.15vw, 18px);
             height: 100%;
             min-width: 0;
             min-height: 0;
             background-color: #2B2420;
             border: 1px solid #3E342E;
             border-radius: 12px;
-            padding: clamp(6px, 0.7vh, 11px);
+            padding: clamp(10px, 1.2vh, 14px);
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
         }
         .programme-carte.programme-temps-fort {
             background: linear-gradient(125deg, #2F2621 0%, #261F1C 100%);
-            border-color: #FC7138;
+            border: 2px solid #FC7138;
         }
         .programme-carte-affiche-wrap {
             position: relative;
             flex: 0 0 auto;
-            align-self: center;
-            width: min(clamp(104px, 11.8vw, 330px), calc((100vh - 224px) / 3));
+            align-self: flex-start;
+            height: var(--affiche-h, 100%);
+            width: auto;
             aspect-ratio: 2 / 3;
             border-radius: 8px;
             overflow: hidden;
@@ -3114,9 +3171,13 @@ def appliquer_style():
         a.programme-carte-affiche .affiche-maison-annee {
             font-size: 0.72rem;
         }
-        .programme-carte-affiche-wrap:hover a.programme-carte-affiche img,
-        .programme-carte-affiche-wrap:hover a.programme-carte-affiche .affiche-maison {
+        a.programme-carte-affiche:hover img,
+        a.programme-carte-affiche:hover .affiche-maison {
             transform: scale(1.04);
+        }
+        a.programme-carte-affiche:focus-visible {
+            outline: 2px solid #FC7138;
+            outline-offset: -2px;
         }
         .programme-carte-affiche-wrap a.bouton-coeur {
             z-index: 4;
@@ -3131,63 +3192,12 @@ def appliquer_style():
             width: 15px;
             height: 15px;
         }
-        @media (hover: hover) {
-            .programme-carte-affiche-wrap:hover .carte-catalogue-voile-apercu,
-            .programme-carte-affiche-wrap:hover .carte-catalogue-apercu {
-                opacity: 1;
-                transform: translateY(0);
-                transition-delay: 0.3s;
-            }
-            a.programme-carte-affiche:focus-visible {
-                outline: 2px solid #FC7138;
-                outline-offset: -2px;
-            }
-            a.programme-carte-affiche:focus-visible .carte-catalogue-voile-apercu,
-            a.programme-carte-affiche:focus-visible .carte-catalogue-apercu {
-                opacity: 1;
-                transform: translateY(0);
-                transition-delay: 0s;
-            }
-            .programme-carte-affiche .carte-catalogue-voile-apercu {
-                z-index: 1;
-            }
-            .programme-carte-affiche .carte-catalogue-apercu {
-                z-index: 2;
-                max-height: 82%;
-                padding: clamp(5px, 0.65vh, 10px) clamp(6px, 0.65vw, 10px);
-                gap: clamp(2px, 0.25vh, 4px);
-            }
-            .programme-carte-affiche .carte-catalogue-apercu .carte-catalogue-titre {
-                font-size: clamp(12px, 1.3vh, 16px);
-                line-height: 1.12;
-                -webkit-line-clamp: 2;
-            }
-            .programme-carte-affiche .carte-catalogue-apercu-meta {
-                font-size: clamp(9.5px, 0.95vh, 12.5px);
-            }
-            .programme-carte-affiche .carte-catalogue-apercu-genres {
-                gap: 3px;
-            }
-            .programme-carte-affiche .carte-catalogue-apercu-genres .pastille-genre {
-                font-size: clamp(8.5px, 0.85vh, 11px);
-                padding: 1px 5px;
-            }
-            .programme-carte-affiche .carte-catalogue-apercu-resume {
-                font-size: clamp(9.5px, 0.96vh, 12.5px);
-                line-height: 1.32;
-                -webkit-line-clamp: 4;
-            }
-            .programme-carte-affiche .carte-catalogue-apercu-cta {
-                font-size: clamp(10px, 0.98vh, 13px);
-                margin-top: 2px;
-            }
-        }
         .programme-carte-infos {
             flex: 1 1 0%;
             min-width: 0;
             display: flex;
             flex-direction: column;
-            gap: clamp(2px, 0.28vh, 4px);
+            gap: clamp(3px, 0.45vh, 5px);
         }
         .programme-etiquette {
             display: inline-block;
@@ -3195,7 +3205,7 @@ def appliquer_style():
             width: fit-content;
             max-width: 100%;
             color: #FC7138;
-            font-size: clamp(9.5px, 0.9vh, 11.5px);
+            font-size: 11px;
             font-weight: 700;
             letter-spacing: 0.05em;
             text-transform: uppercase;
@@ -3207,9 +3217,9 @@ def appliquer_style():
         a.programme-carte-titre,
         a.programme-carte-titre:visited {
             font-family: 'PT Sans Narrow', sans-serif;
-            font-size: clamp(15px, 1.85vh, 21px);
+            font-size: clamp(20px, 1.7vw, 27px);
             font-weight: 700;
-            line-height: 1.1;
+            line-height: 1.06;
             color: #FFFFFF;
             text-decoration: none;
             display: -webkit-box;
@@ -3220,84 +3230,128 @@ def appliquer_style():
         a.programme-carte-titre:hover {
             color: #FC7138;
         }
-        .programme-carte-meta,
-        .programme-carte-real {
-            font-size: clamp(10.5px, 1.1vh, 13px);
-            line-height: 1.22;
+        .programme-carte-meta {
+            color: #CBBFAD;
+            font-size: clamp(12.5px, 0.9vw, 14px);
+            line-height: 1.25;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .programme-carte-meta {
-            color: #CBBFAD;
+        .programme-carte-genres {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 1px;
         }
-        .programme-carte-real {
-            color: #E6DDD0;
+        .programme-carte-genres .pastille-genre {
+            font-size: 11.5px;
+            line-height: 1.15;
+            padding: 2px 7px;
+            margin: 0;
+            white-space: nowrap;
+        }
+        .programme-carte-resume {
+            color: #BFB3A3;
+            font-size: clamp(12.5px, 0.86vw, 13.5px);
+            line-height: 1.32;
+            margin-top: 2px;
+            display: -webkit-box;
+            -webkit-line-clamp: var(--resume-lignes, 2);
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .programme-carte-bas {
+            margin-top: auto;
+            padding-top: 6px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px 12px;
+            width: 100%;
+            min-width: 0;
         }
         .programme-carte-seances {
-            margin-top: auto;
-            padding-top: clamp(3px, 0.4vh, 6px);
             display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            gap: clamp(3px, 0.38vh, 5px);
-            width: 100%;
+            flex-direction: row;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
             min-width: 0;
         }
         .programme-seance-pilule {
             box-sizing: border-box;
             display: inline-flex;
+            flex-direction: column;
             align-items: center;
-            gap: clamp(3px, 0.3vw, 6px);
-            padding: clamp(2px, 0.3vh, 4px) clamp(5px, 0.45vw, 8px);
-            border-radius: 7px;
-            background-color: #1E1916;
-            border: 1px solid #4A3E36;
+            justify-content: center;
+            gap: 4px;
+            min-width: clamp(86px, 6.2vw, 96px);
+            padding: 6px 9px;
+            border-radius: 9px;
+            background-color: rgba(252, 113, 56, 0.08);
+            border: 1.5px solid #FC7138;
             color: #FBF7EE;
-            font-size: clamp(10.5px, 0.78vw, 13px);
-            line-height: 1.15;
+            line-height: 1;
             white-space: nowrap;
-            max-width: 100%;
         }
         .programme-seance-heure {
-            font-weight: 700;
+            font-size: clamp(18px, 1.38vw, 22px);
+            font-weight: 800;
             color: #FFFFFF;
+            letter-spacing: -0.01em;
+        }
+        .programme-billet-meta {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
         }
         .programme-seance-version {
             display: inline-block;
-            padding: 1px 4.5px;
+            padding: 2px 5px;
             border-radius: 4px;
-            font-size: clamp(9px, 0.65vw, 11px);
+            font-size: 10.5px;
             font-weight: 700;
             letter-spacing: 0.03em;
-            line-height: 1.1;
+            line-height: 1.05;
             text-transform: uppercase;
+            color: #FFFFFF;
         }
         .programme-seance-version.est-vf {
-            background-color: rgba(43, 179, 163, 0.22);
-            border: 1px solid rgba(43, 179, 163, 0.55);
-            color: #5CD8C9;
+            background-color: #1F8C7F;
         }
         .programme-seance-version.est-vostfr {
-            background-color: rgba(252, 113, 56, 0.2);
-            border: 1px solid rgba(252, 113, 56, 0.55);
-            color: #FC7138;
+            background-color: #FC7138;
         }
         .programme-seance-salle {
-            font-size: clamp(10px, 0.72vw, 12px);
-            color: #CBBFAD;
+            font-size: 12px;
+            color: #D8CEBE;
         }
         .programme-seance-pilule.est-passee {
-            opacity: 0.42;
-            border-color: #362D27;
+            opacity: 0.4;
+            background-color: #1E1916;
+            border: 1px solid #4A3E36;
+        }
+        .programme-seance-pilule.est-passee .programme-seance-heure {
+            color: #B5A89A;
             text-decoration: line-through;
         }
-        .programme-seance-pilule.est-passee .programme-seance-heure,
         .programme-seance-pilule.est-passee .programme-seance-salle {
-            color: #8F7F70;
+            color: #9E8F80;
         }
-        .programme-mention-demo {
-            margin: 8px 0 0 0;
+        .programme-prochaine-seance {
+            color: #FC7138;
+            font-size: 12.5px;
+            font-weight: 600;
+            line-height: 1.25;
+            white-space: nowrap;
+        }
+        .programme-prochaine-seance[hidden] {
+            display: none !important;
+        }
+        .programme-page p.programme-mention-demo {
+            margin: 8px 0 0 0 !important;
+            padding: 0 !important;
             color: #8F7F70;
             font-size: 12px;
             line-height: 16px;
@@ -3311,12 +3365,14 @@ def appliquer_style():
                 height: auto;
             }
             .programme-carte-affiche-wrap {
-                width: clamp(104px, 11.8vw, 220px);
+                height: auto;
+                width: clamp(104px, 11.8vw, 190px);
+                align-self: flex-start;
             }
         }
         @media (max-width: 1100px) {
-            .programme-barre-entete {
-                height: auto;
+            .programme-entete {
+                align-items: flex-start;
             }
             .programme-onglets {
                 flex-wrap: wrap;
@@ -3330,7 +3386,9 @@ def appliquer_style():
                 height: auto;
             }
             .programme-carte-affiche-wrap {
-                width: clamp(100px, 14vw, 150px);
+                height: auto;
+                width: clamp(96px, 13vw, 145px);
+                align-self: flex-start;
             }
         }
 
@@ -3582,19 +3640,16 @@ def appliquer_style():
             [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"]:has(.pied-de-page) {
                 display: none;
             }
-            .programme-barre-entete {
-                height: auto;
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 0.65rem;
-            }
-            .programme-onglets {
-                flex-wrap: wrap;
-            }
             .programme-jour-onglet {
-                height: auto;
-                min-width: 58px;
-                padding: 5px 8px;
+                height: 48px;
+                width: 64px;
+                padding: 4px 6px;
+            }
+            .programme-jour-nom {
+                font-size: 16px;
+            }
+            .programme-jour-onglet.est-aujourd-hui .programme-jour-nom {
+                font-size: 13px;
             }
             .programme-grille {
                 height: auto;
@@ -3605,36 +3660,30 @@ def appliquer_style():
             .programme-carte {
                 height: auto;
                 gap: 0.75rem;
-                padding: 0.65rem;
+                padding: 0.7rem;
             }
             .programme-carte-affiche-wrap {
+                height: auto;
                 width: 96px;
                 align-self: flex-start;
             }
-            .programme-carte-seances {
-                padding-top: 0.45rem;
-            }
             .programme-seance-pilule {
-                font-size: 13px;
-                padding: 4px 9px;
-                gap: 6px;
+                min-width: 88px;
+                padding: 5px 9px;
             }
-            .programme-seance-version {
-                font-size: 11px;
-            }
-            .programme-seance-salle {
-                font-size: 12px;
+            .programme-seance-heure {
+                font-size: 19px;
             }
             .programme-etiquette {
                 font-size: 11px;
             }
             a.programme-carte-titre,
             a.programme-carte-titre:visited {
-                font-size: 19px;
+                font-size: 21px;
             }
             .programme-carte-meta,
-            .programme-carte-real {
-                font-size: 13px;
+            .programme-carte-resume {
+                font-size: 13.5px;
             }
             .lecteur-ba-calque {
                 padding: 0.75rem;
@@ -3665,13 +3714,11 @@ def appliquer_style():
             }
             .carte-fav-reco-btn,
             a.programme-carte-affiche img,
-            a.programme-carte-affiche .affiche-maison,
-            .programme-carte-affiche .carte-catalogue-voile-apercu,
-            .programme-carte-affiche .carte-catalogue-apercu {
+            a.programme-carte-affiche .affiche-maison {
                 transition: none !important;
             }
-            .programme-carte-affiche-wrap:hover a.programme-carte-affiche img,
-            .programme-carte-affiche-wrap:hover a.programme-carte-affiche .affiche-maison {
+            a.programme-carte-affiche:hover img,
+            a.programme-carte-affiche:hover .affiche-maison {
                 transform: none !important;
             }
             .hero-projecteur {
@@ -4332,11 +4379,16 @@ def generer_programme_semaine(_catalogue, date_mercredi):
         1,
         "Séance famille",
     )
-    # 1 Ciné-club (< 1980)
+    # 1 Ciné-club (< 1980, top 150 puis repli top 250, langue fr ou en)
+    masque_cine_club = lambda d: (
+        d["annee"].notna() & (d["annee"] < 1980) & d["langue_originale"].isin(["fr", "en"])
+    )
     piocher_avec_repli(
         [
-            (vivier_300, lambda d: d["annee"].notna() & (d["annee"] < 1980)),
-            (tous_avec_affiche, lambda d: d["annee"].notna() & (d["annee"] < 1980)),
+            (vivier_150, masque_cine_club),
+            (vivier_250, masque_cine_club),
+            (vivier_300, masque_cine_club),
+            (tous_avec_affiche, masque_cine_club),
         ],
         1,
         "Ciné-club",
@@ -4820,8 +4872,10 @@ def obtenir_prochaines_seances_film(programme, id_imdb, limite=3):
             )
             prochaines.append(
                 {
+                    "date": d_jour,
                     "jour_court": jour_txt,
                     "heure": seance["heure"],
+                    "heure_min": seance["heure_min"],
                     "salle": seance["salle"],
                     "version": seance["version"],
                 }
@@ -4829,6 +4883,69 @@ def obtenir_prochaines_seances_film(programme, id_imdb, limite=3):
             if len(prochaines) >= limite:
                 return prochaines
     return prochaines
+
+
+def _formater_prochaine_seance_accueil(seance_info, aujourd_hui):
+    """Formate la prochaine séance pour les cartes de l'onglet 'À l'affiche'."""
+    d_jour = seance_info["date"]
+    if d_jour == aujourd_hui:
+        lib_jour = "Ce soir" if seance_info["heure_min"] >= 18 * 60 else "Aujourd'hui"
+    elif d_jour == aujourd_hui + timedelta(days=1):
+        lib_jour = "Demain"
+    else:
+        lib_jour = f"{JOURS_COURTS_FR[d_jour.weekday()]}. {d_jour.day}"
+    return f"{lib_jour} · {seance_info['heure']} · {seance_info['version']}"
+
+
+def obtenir_films_a_la_affiche_accueil(catalogue, programme, id_exclu=None):
+    """Retourne (df_films, mentions_par_id) des films de la semaine triés par prochaine séance."""
+    par_id = catalogue.drop_duplicates(subset="id_imdb").set_index("id_imdb")
+    aujourd_hui = programme["aujourd_hui"]
+    id_exclu_str = str(id_exclu) if id_exclu is not None else None
+
+    entrees = []
+    for idx_ordre, fid in enumerate(programme["ids_programme"]):
+        fid_str = str(fid)
+        if id_exclu_str is not None and fid_str == id_exclu_str:
+            continue
+        if fid_str not in par_id.index:
+            continue
+        prochaines = obtenir_prochaines_seances_film(programme, fid_str, limite=1)
+        if prochaines:
+            premiere = prochaines[0]
+            cle_tri = (0, premiere["date"].toordinal(), premiere["heure_min"], idx_ordre)
+            mention = _formater_prochaine_seance_accueil(premiere, aujourd_hui)
+        else:
+            cle_tri = (1, 9999999, 0, idx_ordre)
+            mention = None
+        entrees.append((cle_tri, fid_str, mention))
+
+    entrees.sort(key=lambda item: item[0])
+    ids_ordonnes = [fid for _, fid, _ in entrees]
+    mentions = {fid: mention for _, fid, mention in entrees if mention}
+    if not ids_ordonnes:
+        return catalogue.iloc[0:0].copy(), {}
+    return par_id.loc[ids_ordonnes].reset_index(), mentions
+
+
+def obtenir_prochaine_seance_apres_jour(programme, id_imdb, date_ref):
+    """Retourne 'Prochaine : sam. 5 · 10:30' après `date_ref`, ou None si aucune séance."""
+    fid = str(id_imdb)
+    if fid not in programme["par_id"]:
+        return None
+    aujourd_hui = programme["aujourd_hui"]
+    now_dt = programme["maintenant_paris"]
+    now_min = now_dt.hour * 60 + now_dt.minute
+    for jour_info in programme["jours"]:
+        d_jour = jour_info["date"]
+        if d_jour <= date_ref or d_jour < aujourd_hui:
+            continue
+        for seance in jour_info["seances_par_film"].get(fid, []):
+            if d_jour == aujourd_hui and seance["heure_min"] <= now_min:
+                continue
+            jour_abr = JOURS_COURTS_FR[d_jour.weekday()].lower()
+            return f"Prochaine : {jour_abr}. {d_jour.day} · {seance['heure']}"
+    return None
 
 
 @st.cache_data
@@ -4995,8 +5112,17 @@ def filtrer_et_trier_catalogue(catalogue, origine, epoques, genres, tri, recherc
     )
 
 
-def _construire_apercu_survol_html(infos):
-    """Construit le voile et l'aperçu au survol (en <span> uniquement, pour Catalogue et Programme)."""
+def construire_carte_catalogue_html(film, page_contexte="catalogue", bouton_recos=False):
+    """Construit une tuile affiche 2:3 du Catalogue (avec <span> uniquement dans les <a>)."""
+    infos = _extraire_infos_carte_catalogue(film)
+    lien = html.escape(lien_interne(film=infos["id_imdb"]), quote=True)
+    bouton_coeur = creer_bouton_coeur(infos["id_imdb"], page_contexte=page_contexte)
+    if infos["affiche"]:
+        url_image = html.escape(f"{URL_BASE_AFFICHE}{infos['affiche']}")
+        poster_html = f'<img src="{url_image}" alt="Affiche du film" loading="lazy" decoding="async">'
+    else:
+        poster_html = creer_affiche_maison(infos["titre"], film.get("annee"))
+
     titre_html = html.escape(infos["titre"])
     note_txt = infos["note"]
 
@@ -5017,32 +5143,6 @@ def _construire_apercu_survol_html(infos):
     )
 
     resume_html = html.escape(infos["resume"])
-    return (
-        '<span class="carte-catalogue-voile-apercu" aria-hidden="true"></span>',
-        '<span class="carte-catalogue-apercu" aria-hidden="true">'
-        f'<span class="carte-catalogue-titre">{titre_html}</span>'
-        f'<span class="carte-catalogue-apercu-meta">{meta_apercu_html}</span>'
-        f"{genres_apercu_html}"
-        f'<span class="carte-catalogue-apercu-resume">{resume_html}</span>'
-        '<span class="carte-catalogue-apercu-cta">Voir la fiche →</span>'
-        "</span>",
-    )
-
-
-def construire_carte_catalogue_html(film, page_contexte="catalogue", bouton_recos=False):
-    """Construit une tuile affiche 2:3 du Catalogue (avec <span> uniquement dans les <a>)."""
-    infos = _extraire_infos_carte_catalogue(film)
-    lien = html.escape(lien_interne(film=infos["id_imdb"]), quote=True)
-    bouton_coeur = creer_bouton_coeur(infos["id_imdb"], page_contexte=page_contexte)
-    if infos["affiche"]:
-        url_image = html.escape(f"{URL_BASE_AFFICHE}{infos['affiche']}")
-        poster_html = f'<img src="{url_image}" alt="Affiche du film" loading="lazy" decoding="async">'
-    else:
-        poster_html = creer_affiche_maison(infos["titre"], film.get("annee"))
-
-    titre_html = html.escape(infos["titre"])
-    note_txt = infos["note"]
-    voile_apercu_html, bloc_apercu_html = _construire_apercu_survol_html(infos)
     badge_ba_html = creer_badge_bande_annonce(film.get("youtube_id"))
 
     bouton_recos_html = (
@@ -5059,12 +5159,18 @@ def construire_carte_catalogue_html(film, page_contexte="catalogue", bouton_reco
         f"{poster_html}"
         f"{badge_ba_html}"
         '<span class="carte-catalogue-voile"></span>'
-        f"{voile_apercu_html}"
+        '<span class="carte-catalogue-voile-apercu" aria-hidden="true"></span>'
         '<span class="carte-catalogue-legende">'
         f'<span class="carte-catalogue-titre">{titre_html}</span>'
         f'<span class="carte-catalogue-note"><span class="carte-catalogue-etoile">★</span><span>{note_txt}</span></span>'
         "</span>"
-        f"{bloc_apercu_html}"
+        '<span class="carte-catalogue-apercu" aria-hidden="true">'
+        f'<span class="carte-catalogue-titre">{titre_html}</span>'
+        f'<span class="carte-catalogue-apercu-meta">{meta_apercu_html}</span>'
+        f"{genres_apercu_html}"
+        f'<span class="carte-catalogue-apercu-resume">{resume_html}</span>'
+        '<span class="carte-catalogue-apercu-cta">Voir la fiche →</span>'
+        "</span>"
         "</a>"
         f"{bouton_coeur}"
         f"{bouton_recos_html}"
@@ -5463,6 +5569,7 @@ def construire_carte_film_html(
     film_contexte=None,
     page_contexte=None,
     lazy_image=False,
+    mention_seance=None,
 ):
     """Construit le HTML d'une carte de film (accueil, Ma liste et recommandations)."""
     classe_carte = "carte-accueil carte-reco" if mode_reco else "carte-accueil"
@@ -5537,6 +5644,11 @@ def construire_carte_film_html(
                 f'<div class="carte-accueil-real">de {html.escape(realisateur)}</div>'
             )
 
+    if mention_seance:
+        lignes_carte.append(
+            f'<div class="carte-accueil-seance">{html.escape(mention_seance)}</div>'
+        )
+
     lignes_carte.extend(
         [
             f'<div class="carte-accueil-resume">{html.escape(resume_texte)}</div>',
@@ -5553,32 +5665,46 @@ def construire_carte_programme_html(
     seances,
     jour_iso,
     est_aujourdhui=False,
+    est_jour_passe=False,
     now_min=0,
     index_carte=0,
     est_temps_fort=False,
+    prochaine_seance_txt=None,
 ):
     """Construit une carte film du Programme (avec <span> uniquement dans les <a>)."""
-    infos = _extraire_infos_carte_catalogue(film)
     fid = prog_info["id_imdb"]
     lien_film = html.escape(lien_interne(film=fid), quote=True)
     bouton_coeur = creer_bouton_coeur(fid, page_contexte="programme")
     badge_ba_html = creer_badge_bande_annonce(film.get("youtube_id"))
 
-    if infos["affiche"]:
-        url_image = html.escape(f"{URL_BASE_AFFICHE}{infos['affiche']}")
+    affiche_valide = pd.notna(film.get("affiche")) and str(film.get("affiche")).strip() != ""
+    if affiche_valide:
+        url_image = html.escape(f"{URL_BASE_AFFICHE}{film['affiche']}")
         poster_html = f'<img src="{url_image}" alt="Affiche du film">'
     else:
-        poster_html = creer_affiche_maison(infos["titre"], film.get("annee"))
+        poster_html = creer_affiche_maison(film.get("titre"), film.get("annee"))
 
-    voile_apercu_html, bloc_apercu_html = _construire_apercu_survol_html(infos)
-    titre_html = html.escape(infos["titre"])
-    duree_txt = infos["duree"] or f"{prog_info['duree_seance']} min"
-    meta_txt = " · ".join(m for m in (infos["annee"], duree_txt) if m)
-
+    titre_html = html.escape("" if pd.isna(film.get("titre")) else str(film.get("titre")))
+    annee_txt = str(int(film["annee"])) if pd.notna(film.get("annee")) else ""
+    duree_txt = (
+        formater_duree(film["duree_min"])
+        if pd.notna(film.get("duree_min"))
+        else f"{prog_info['duree_seance']} min"
+    )
     realisateur = limiter_noms(film.get("realisateur"), limite=1)
-    real_html = (
-        f'<div class="programme-carte-real">de {html.escape(realisateur)}</div>'
-        if realisateur
+    real_morceau = f"de {realisateur}" if realisateur else ""
+    meta_txt = " · ".join(m for m in (annee_txt, duree_txt, real_morceau) if m)
+
+    pastilles_genres = generer_pastilles_html(film.get("genres"), limite=2)
+    genres_html = (
+        f'<div class="programme-carte-genres">{pastilles_genres}</div>'
+        if pastilles_genres
+        else ""
+    )
+    resume_texte, _ = obtenir_resume(film)
+    resume_html = (
+        f'<div class="programme-carte-resume">{html.escape(resume_texte)}</div>'
+        if resume_texte
         else ""
     )
 
@@ -5590,8 +5716,11 @@ def construire_carte_programme_html(
     )
 
     pilules = []
+    toutes_passees = True
     for seance in seances:
-        est_passee = est_aujourdhui and seance["heure_min"] <= now_min
+        est_passee = est_jour_passe or (est_aujourdhui and seance["heure_min"] <= now_min)
+        if not est_passee:
+            toutes_passees = False
         classe_seance = (
             "programme-seance-pilule est-passee"
             if est_passee
@@ -5607,9 +5736,20 @@ def construire_carte_programme_html(
             f'<span class="{classe_seance}" data-jour="{html.escape(jour_iso, quote=True)}" '
             f'data-heure-min="{seance["heure_min"]}">'
             f'<span class="programme-seance-heure">{html.escape(seance["heure"])}</span>'
+            '<span class="programme-billet-meta">'
             f'<span class="{classe_version}">{html.escape(version_seance)}</span>'
             f'<span class="programme-seance-salle">Salle {seance["salle"]}</span>'
             "</span>"
+            "</span>"
+        )
+
+    prochaine_html = ""
+    if prochaine_seance_txt:
+        attr_prochaine = "" if toutes_passees else " hidden"
+        prochaine_html = (
+            f'<div class="programme-prochaine-seance"{attr_prochaine}>'
+            f"{html.escape(prochaine_seance_txt)}"
+            "</div>"
         )
 
     return (
@@ -5617,8 +5757,6 @@ def construire_carte_programme_html(
         '<div class="programme-carte-affiche-wrap">'
         f'<a class="programme-carte-affiche" href="{lien_film}" target="_self">'
         f"{poster_html}"
-        f"{voile_apercu_html}"
-        f"{bloc_apercu_html}"
         "</a>"
         f"{badge_ba_html}"
         f"{bouton_coeur}"
@@ -5629,8 +5767,12 @@ def construire_carte_programme_html(
         f"<span>{titre_html}</span>"
         "</a>"
         f'<div class="programme-carte-meta">{html.escape(meta_txt)}</div>'
-        f"{real_html}"
+        f"{genres_html}"
+        f"{resume_html}"
+        '<div class="programme-carte-bas">'
         f'<div class="programme-carte-seances">{"".join(pilules)}</div>'
+        f"{prochaine_html}"
+        "</div>"
         "</div>"
         "</div>"
     )
@@ -7454,6 +7596,61 @@ def injecter_navigation_programme():
                     const passee = jour < paris.dateIso || (jour === paris.dateIso && hMin <= paris.minutes);
                     pilule.classList.toggle("est-passee", passee);
                 }
+                const cartes = doc.querySelectorAll(".programme-page .programme-carte");
+                for (const carte of cartes) {
+                    const pilulesCarte = carte.querySelectorAll(".programme-seance-pilule");
+                    const toutesPassees =
+                        pilulesCarte.length === 0 ||
+                        Array.from(pilulesCarte).every(function (p) {
+                            return p.classList.contains("est-passee");
+                        });
+                    const prochaine = carte.querySelector(".programme-prochaine-seance");
+                    if (prochaine) {
+                        prochaine.hidden = !toutesPassees;
+                    }
+                }
+            }
+
+            function ajusterResumesProgramme() {
+                const cartesVisibles = doc.querySelectorAll(
+                    ".programme-page .programme-jour-groupe:not([hidden]) .programme-carte"
+                );
+                for (const carte of cartesVisibles) {
+                    const resume = carte.querySelector(".programme-carte-resume");
+                    const afficheWrap = carte.querySelector(".programme-carte-affiche-wrap");
+                    const blocBas = carte.querySelector(".programme-carte-bas");
+                    const depasse = function () {
+                        if (carte.clientHeight <= 0) return false;
+                        if (carte.scrollHeight > carte.clientHeight + 1) return true;
+                        if (blocBas) {
+                            return blocBas.getBoundingClientRect().bottom > carte.getBoundingClientRect().bottom - 8;
+                        }
+                        return false;
+                    };
+                    if (resume) {
+                        resume.style.display = "";
+                        resume.style.removeProperty("--resume-lignes");
+                    }
+                    if (afficheWrap) {
+                        afficheWrap.style.removeProperty("--affiche-h");
+                    }
+                    if (!depasse()) continue;
+                    if (resume) {
+                        for (let n = 2; n >= 1; n--) {
+                            resume.style.setProperty("--resume-lignes", String(n));
+                            if (!depasse()) break;
+                        }
+                        if (depasse()) {
+                            resume.style.display = "none";
+                        }
+                    }
+                    if (depasse() && afficheWrap) {
+                        for (const pct of ["90%", "82%", "74%", "66%"]) {
+                            afficheWrap.style.setProperty("--affiche-h", pct);
+                            if (!depasse()) break;
+                        }
+                    }
+                }
             }
 
             function activerJour(jourIso) {
@@ -7475,6 +7672,7 @@ def injecter_navigation_programme():
                     }
                 }
                 actualiserSeancesPassees();
+                ajusterResumesProgramme();
             }
 
             function surClicProgramme(e) {
@@ -7491,13 +7689,19 @@ def injecter_navigation_programme():
                 parentWin.__zesteProgrammeNettoyage();
             }
             doc.addEventListener("click", surClicProgramme, false);
-            const intervalId = parentWin.setInterval(actualiserSeancesPassees, 60000);
+            parentWin.addEventListener("resize", ajusterResumesProgramme);
+            const intervalId = parentWin.setInterval(function () {
+                actualiserSeancesPassees();
+                ajusterResumesProgramme();
+            }, 60000);
             parentWin.__zesteProgrammeNettoyage = function () {
                 doc.removeEventListener("click", surClicProgramme, false);
+                parentWin.removeEventListener("resize", ajusterResumesProgramme);
                 parentWin.clearInterval(intervalId);
             };
 
             actualiserSeancesPassees();
+            ajusterResumesProgramme();
         })();
         </script>
         """,
@@ -8436,7 +8640,9 @@ def injecter_mode_noel():
                             etat.page_cat = 1;
                         }
                     } else if (etat.categorie === "noel") {
-                        etat.categorie = "fr";
+                        etat.categorie = sync.categorieParDefautActive
+                            ? sync.categorieParDefautActive()
+                            : "affiche";
                         etat.page_cat = 1;
                     }
                     parentWin.__zesteEtatNavigation = etat;
@@ -8685,20 +8891,27 @@ if page_active == "programme":
     onglets_html = ['<div class="programme-onglets" aria-label="Jours de la semaine">']
     for jour_info in programme_semaine["jours"]:
         est_auj = jour_info["est_aujourdhui"]
-        classe_onglet = "programme-jour-onglet actif" if est_auj else "programme-jour-onglet"
-        tag_auj = '<span class="programme-jour-tag">Auj.</span>' if est_auj else ""
+        classe_onglet = "programme-jour-onglet"
+        if est_auj:
+            classe_onglet += " actif est-aujourd-hui"
+            tag_haut = "AUJ."
+            nom_bas = jour_info["label_court"]
+        else:
+            d_jour = jour_info["date"]
+            tag_haut = JOURS_COURTS_FR[d_jour.weekday()].upper()
+            nom_bas = str(d_jour.day)
         onglets_html.append(
             f'<button type="button" class="{classe_onglet}" '
             f'data-jour="{html.escape(jour_info["iso"], quote=True)}" '
             f'aria-pressed="{"true" if est_auj else "false"}">'
-            f"{tag_auj}"
-            f'<span class="programme-jour-nom">{html.escape(jour_info["label_court"])}</span>'
+            f'<span class="programme-jour-tag">{html.escape(tag_haut)}</span>'
+            f'<span class="programme-jour-nom">{html.escape(nom_bas)}</span>'
             "</button>"
         )
     onglets_html.append("</div>")
 
-    barre_entete_html = (
-        '<div class="programme-barre-entete">'
+    entete_html = (
+        '<div class="programme-entete">'
         '<div class="programme-entete-titres">'
         "<h2>Cette semaine au Zeste</h2>"
         f'<p class="programme-sous-titre">Du {html.escape(mer_str)} au {html.escape(mar_str)} · {nb_films_prog} films · 2 salles</p>'
@@ -8714,6 +8927,7 @@ if page_active == "programme":
     groupes_html = []
     for jour_info in programme_semaine["jours"]:
         est_auj = jour_info["est_aujourdhui"]
+        est_passe = jour_info["date"] < programme_semaine["aujourd_hui"]
         attr_hidden = "" if est_auj else " hidden"
         temps_fort_id = jour_info.get("temps_fort_id")
         films_jour = jour_info["films_du_jour"][:8]
@@ -8728,6 +8942,9 @@ if page_active == "programme":
                 continue
             film_row = films_par_id_prog.loc[fid]
             seances_jour = jour_info["seances_par_film"].get(fid, [])
+            prochaine_txt = obtenir_prochaine_seance_apres_jour(
+                programme_semaine, fid, jour_info["date"]
+            )
             cartes_grille.append(
                 construire_carte_programme_html(
                     film_row,
@@ -8735,22 +8952,25 @@ if page_active == "programme":
                     seances_jour,
                     jour_info["iso"],
                     est_aujourdhui=est_auj,
+                    est_jour_passe=est_passe,
                     now_min=now_min_paris,
                     index_carte=idx_carte,
                     est_temps_fort=(fid == temps_fort_id),
+                    prochaine_seance_txt=prochaine_txt,
                 )
             )
 
+        nb_cols_jour = 3 if len(cartes_grille) <= 6 else 4
         groupes_html.append(
             f'<div class="programme-jour-groupe" data-jour="{html.escape(jour_info["iso"], quote=True)}"{attr_hidden}>'
-            '<div class="programme-grille">'
+            f'<div class="programme-grille" style="--nb-cols: {nb_cols_jour};">'
             + "".join(cartes_grille)
             + "</div></div>"
         )
 
     st.markdown(
         '<div class="programme-page">'
-        + barre_entete_html
+        + entete_html
         + "".join(groupes_html)
         + '<p class="programme-mention-demo">Programmation fictive — projet de démonstration.</p>'
         + "</div>",
@@ -9072,10 +9292,14 @@ elif page_active == "accueil":
         afficher_hero_affiche(data.iloc[pos_affiche])
 
     # Sous-ensembles des catégories (jusqu'à 20 films chacun, sans le film à l'affiche)
+    df_a_la_affiche, mentions_seances_accueil = obtenir_films_a_la_affiche_accueil(
+        data, programme_semaine, id_exclu=id_hero
+    )
     masque_famille = data["genres"].str.contains("Family", na=False) | data[
         "genres"
     ].str.contains("Animation", na=False)
     categories = [
+        ("affiche", "À l'affiche", None),
         ("fr", "Comédies françaises cultes", data[data["langue_originale"] == "fr"]),
         ("incontournables", "Incontournables", data),
         ("famille", "Pour toute la famille", data[masque_famille]),
@@ -9084,25 +9308,27 @@ elif page_active == "accueil":
         df_noel = data[data["id_imdb"].astype(str).isin(FILMS_NOEL)]
         categories = [("noel", "Sélection de Noël", df_noel)] + categories
 
-    films_par_categorie = {
-        cle: obtenir_films_categorie(df_cat, id_exclu=id_hero, limite=20)
-        for cle, _, df_cat in categories
-    }
+    films_par_categorie = {}
+    for cle, _, df_cat in categories:
+        if cle == "affiche":
+            films_par_categorie[cle] = df_a_la_affiche
+        else:
+            films_par_categorie[cle] = obtenir_films_categorie(df_cat, id_exclu=id_hero, limite=20)
     films_categorie = films_par_categorie.get(categorie_active, pd.DataFrame())
     nb_pages = max(1, (len(films_categorie) + 3) // 4)
     page_courante = min(max(0, page_courante_url), nb_pages - 1)
     page_courante_url = page_courante
     st.session_state["page_categorie"] = page_courante
 
-    # Barre des pastilles de catégorie à gauche + pagination ‹ 1 / 5 › à droite (liens internes)
+    # Barre des pastilles de catégorie à gauche + lien programme + pagination ‹ 1 / 5 › à droite
     if MODE_NOEL_DISPONIBLE:
-        cols_cat = st.columns([1.85, 2.25, 1.7, 1.9, 1.5, 0.4, 0.55, 0.4], vertical_alignment="center")
-        nb_cols_cat = 4
-        idx_prec, idx_ind, idx_suiv = 5, 6, 7
+        cols_cat = st.columns([1.65, 1.15, 2.05, 1.5, 1.75, 1.5, 0.38, 0.52, 0.38], vertical_alignment="center")
+        nb_cols_cat = 5
+        idx_lien_prog, idx_prec, idx_ind, idx_suiv = 5, 6, 7, 8
     else:
-        cols_cat = st.columns([2.25, 1.7, 1.9, 2.9, 0.4, 0.55, 0.4], vertical_alignment="center")
-        nb_cols_cat = 3
-        idx_prec, idx_ind, idx_suiv = 4, 5, 6
+        cols_cat = st.columns([1.2, 2.1, 1.55, 1.8, 2.1, 0.4, 0.55, 0.4], vertical_alignment="center")
+        nb_cols_cat = 4
+        idx_lien_prog, idx_prec, idx_ind, idx_suiv = 4, 5, 6, 7
 
     for col_cat, (cle, libelle, _) in zip(cols_cat[:nb_cols_cat], categories):
         with col_cat:
@@ -9116,6 +9342,16 @@ elif page_active == "accueil":
                 "</a>",
                 unsafe_allow_html=True,
             )
+
+    with cols_cat[idx_lien_prog]:
+        st.markdown('<span class="ancrage-cat-programme"></span>', unsafe_allow_html=True)
+        url_prog_accueil = html.escape(lien_interne(page="programme"), quote=True)
+        st.markdown(
+            f'<a class="accueil-lien-programme" href="{url_prog_accueil}" target="_self">'
+            "<span>Voir tout le programme →</span>"
+            "</a>",
+            unsafe_allow_html=True,
+        )
 
     with cols_cat[idx_prec]:
         st.markdown('<span class="ancrage-nav-page"></span>', unsafe_allow_html=True)
@@ -9169,7 +9405,15 @@ elif page_active == "accueil":
             est_actif = cle == categorie_active and indice_page == page_courante
             attr_hidden = "" if est_actif else " hidden"
             cartes_page = [
-                construire_carte_film_html(film, lazy_image=(not est_actif))
+                construire_carte_film_html(
+                    film,
+                    lazy_image=(not est_actif),
+                    mention_seance=(
+                        mentions_seances_accueil.get(str(film["id_imdb"]))
+                        if cle == "affiche"
+                        else None
+                    ),
+                )
                 for _, film in df_cat.iloc[debut : debut + 4].iterrows()
             ]
             blocs_categories.append(
