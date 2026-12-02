@@ -1116,33 +1116,20 @@ def appliquer_style():
         }
         a.hero-poster,
         .hero-poster-fiche {
-            position: relative;
             flex-shrink: 0;
             display: block;
             border-radius: 10px;
             overflow: hidden;
-            background-color: #2B2420;
-            aspect-ratio: 2 / 3;
             box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
         }
-        a.hero-poster {
+        a.hero-poster img {
             height: clamp(245px, 42.5vh, 510px);
-            width: calc(clamp(245px, 42.5vh, 510px) * 2 / 3);
-            max-width: 100%;
-        }
-        a.hero-poster img,
-        a.hero-poster .affiche-maison {
-            position: absolute;
-            inset: 0;
-            width: 100%;
-            height: 100%;
+            max-height: 100%;
+            width: auto;
+            aspect-ratio: 2 / 3;
             object-fit: cover;
             display: block;
-            transition: opacity 0.25s ease, transform 0.2s ease;
-        }
-        a.hero-poster .affiche-maison {
-            display: flex;
-            border-radius: 0;
+            transition: transform 0.2s ease;
         }
         a.hero-poster:hover img {
             transform: scale(1.03);
@@ -1160,15 +1147,11 @@ def appliquer_style():
         }
         .hero-poster-fiche img,
         .hero-poster-fiche .affiche-maison {
-            position: absolute;
-            inset: 0;
             width: 100%;
             height: 100%;
+            aspect-ratio: 2 / 3;
             object-fit: cover;
             display: block;
-        }
-        .hero-poster-fiche img {
-            transition: opacity 0.25s ease;
         }
         .hero-poster-fiche .affiche-maison {
             display: flex;
@@ -1672,61 +1655,23 @@ def appliquer_style():
             aspect-ratio: 2 / 3;
             border-radius: 8px;
             overflow: hidden;
-            background-color: #2B2420;
         }
         a.carte-accueil-affiche {
-            position: relative;
             width: 100%;
             height: 100%;
             display: block;
             overflow: hidden;
             border-radius: 8px;
-            background-color: #2B2420;
             cursor: pointer;
             text-decoration: none;
         }
-        a.carte-accueil-affiche img,
-        a.carte-accueil-affiche .affiche-maison {
-            position: absolute;
-            inset: 0;
+        a.carte-accueil-affiche img {
             width: 100%;
             height: 100%;
             object-fit: cover;
             border-radius: 8px;
             display: block;
-            transition: opacity 0.25s ease, transform 0.2s ease;
-        }
-        a.carte-accueil-affiche .affiche-maison {
-            display: flex;
-        }
-        @keyframes zesteRefletAffiche {
-            0% {
-                transform: translateX(-100%);
-            }
-            100% {
-                transform: translateX(100%);
-            }
-        }
-        img.affiche-img {
-            opacity: 0;
-        }
-        img.affiche-img.est-chargee {
-            opacity: 1;
-        }
-        .affiche-chargement::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            z-index: 1;
-            pointer-events: none;
-            background: linear-gradient(
-                115deg,
-                rgba(255, 255, 255, 0) 30%,
-                rgba(255, 255, 255, 0.10) 50%,
-                rgba(255, 255, 255, 0) 70%
-            );
-            will-change: transform;
-            animation: zesteRefletAffiche 1.4s ease-in-out infinite;
+            transition: transform 0.2s ease;
         }
         a.carte-accueil-affiche:hover img {
             transform: scale(1.04);
@@ -2308,21 +2253,18 @@ def appliquer_style():
             width: 100%;
             height: 100%;
             border-radius: 9px;
-            background-color: #2B2420;
             text-decoration: none;
             color: #FBF7EE;
             overflow: hidden;
         }
         a.carte-catalogue-lien img,
         a.carte-catalogue-lien .affiche-maison {
-            position: absolute;
-            inset: 0;
             width: 100%;
             height: 100%;
             object-fit: cover;
             display: block;
             border-radius: 0;
-            transition: opacity 0.25s ease, transform 0.22s ease;
+            transition: transform 0.22s ease;
         }
         a.carte-catalogue-lien .affiche-maison {
             display: flex;
@@ -2345,7 +2287,6 @@ def appliquer_style():
         .carte-catalogue-voile {
             position: absolute;
             inset: 0;
-            z-index: 2;
             background: linear-gradient(
                 to top,
                 rgba(14, 11, 9, 0.95) 0%,
@@ -2359,7 +2300,6 @@ def appliquer_style():
             left: 0;
             right: 0;
             bottom: 0;
-            z-index: 2;
             padding: 0.5rem 0.58rem;
             display: flex;
             flex-direction: column;
@@ -2432,7 +2372,6 @@ def appliquer_style():
                 right: 0;
                 bottom: 0;
                 height: 80%;
-                z-index: 2;
                 background: linear-gradient(
                     to top,
                     rgba(20, 16, 14, 0.92) 0%,
@@ -2449,7 +2388,6 @@ def appliquer_style():
                 left: 0;
                 right: 0;
                 bottom: 0;
-                z-index: 2;
                 max-height: 75%;
                 overflow: hidden;
                 padding: clamp(0.45rem, 3cqw, 0.75rem) clamp(0.5rem, 3.2cqw, 0.72rem);
@@ -2893,9 +2831,8 @@ def appliquer_style():
                 height: auto;
                 min-height: clamp(215px, 34vh, 280px);
             }
-            a.hero-poster {
+            a.hero-poster img {
                 height: clamp(220px, 34.5vh, 310px);
-                width: calc(clamp(220px, 34.5vh, 310px) * 2 / 3);
             }
             .hero-poster-fiche {
                 height: clamp(180px, 29.5vh, 255px);
@@ -2999,34 +2936,26 @@ def appliquer_style():
             .block-container:has(.st-key-hero_bandeau_fiche) .st-key-hero_contenu > [data-testid="stElementContainer"]:first-child {
                 flex: 0 0 auto;
                 height: 100%;
-                width: fit-content;
+                aspect-ratio: 2 / 3;
+                width: auto;
                 min-height: 0;
                 min-width: 0;
             }
             .block-container:has(.st-key-hero_bandeau_fiche) .st-key-hero_contenu > [data-testid="stElementContainer"]:first-child > [data-testid="stMarkdown"],
             .block-container:has(.st-key-hero_bandeau_fiche) .st-key-hero_contenu > [data-testid="stElementContainer"]:first-child [data-testid="stMarkdownContainer"],
-            .block-container:has(.st-key-hero_bandeau_fiche) .hero-poster-enveloppe {
-                width: fit-content;
-                height: 100%;
-                min-height: 0;
-                display: block;
-            }
+            .block-container:has(.st-key-hero_bandeau_fiche) .hero-poster-enveloppe,
             .block-container:has(.st-key-hero_bandeau_fiche) .hero-poster-fiche {
-                position: relative;
+                width: 100%;
                 height: 100%;
-                width: auto;
-                max-height: 100%;
-                aspect-ratio: 2 / 3;
                 min-height: 0;
                 display: block;
             }
             .block-container:has(.st-key-hero_bandeau_fiche) .hero-poster-fiche img,
             .block-container:has(.st-key-hero_bandeau_fiche) .hero-poster-fiche .affiche-maison {
-                position: absolute;
-                inset: 0;
                 width: 100%;
                 height: 100%;
                 max-height: 100%;
+                aspect-ratio: 2 / 3;
                 object-fit: cover;
             }
             .block-container:has(.st-key-hero_bandeau_fiche) .hero-poster-fiche .affiche-maison {
@@ -3094,9 +3023,6 @@ def appliquer_style():
                 height: auto;
                 min-height: 220px;
             }
-            .carte-accueil .affiche-enveloppe {
-                height: 196px;
-            }
             .st-key-hero_bandeau,
             .st-key-hero_bandeau_fiche {
                 height: auto;
@@ -3155,13 +3081,8 @@ def appliquer_style():
             .ma-liste-panneau-reco {
                 animation: none !important;
             }
-            .carte-fav-reco-btn,
-            img.affiche-img {
+            .carte-fav-reco-btn {
                 transition: none !important;
-            }
-            .affiche-chargement::before {
-                display: none !important;
-                animation: none !important;
             }
             .hero-projecteur {
                 display: none !important;
@@ -3860,16 +3781,9 @@ def construire_carte_catalogue_html(film, page_contexte="catalogue", bouton_reco
     bouton_coeur = creer_bouton_coeur(infos["id_imdb"], page_contexte=page_contexte)
     if infos["affiche"]:
         url_image = html.escape(f"{URL_BASE_AFFICHE}{infos['affiche']}")
-        annee_attr = html.escape(infos["annee"], quote=True)
-        titre_attr = html.escape(infos["titre"], quote=True)
-        poster_html = (
-            f'<img class="affiche-img" src="{url_image}" alt="Affiche du film" '
-            f'loading="lazy" decoding="async" data-titre="{titre_attr}" data-annee="{annee_attr}">'
-        )
-        classe_lien = "carte-catalogue-lien affiche-chargement"
+        poster_html = f'<img src="{url_image}" alt="Affiche du film" loading="lazy" decoding="async">'
     else:
         poster_html = creer_affiche_maison(infos["titre"], film.get("annee"))
-        classe_lien = "carte-catalogue-lien"
 
     titre_html = html.escape(infos["titre"])
     note_txt = infos["note"]
@@ -3912,7 +3826,7 @@ def construire_carte_catalogue_html(film, page_contexte="catalogue", bouton_reco
 
     return (
         '<div class="carte-catalogue">'
-        f'<a class="{classe_lien}" href="{lien}" target="_self">'
+        f'<a class="carte-catalogue-lien" href="{lien}" target="_self">'
         f"{poster_html}"
         f"{badge_ba_html}"
         '<span class="carte-catalogue-voile"></span>'
@@ -4107,23 +4021,15 @@ def afficher_hero_affiche(film, mode_fiche=False, film_contexte=None, page_conte
         )
 
         with st.container(horizontal=True, vertical_alignment="center", key="hero_contenu"):
-            annee_attr = str(int(film["annee"])) if pd.notna(film.get("annee")) else ""
             if mode_fiche:
                 poster_interne = (
-                    f'<img class="affiche-img" src="{url_image}" alt="Affiche du film" '
-                    f'data-titre="{html.escape(str(film["titre"]), quote=True)}" '
-                    f'data-annee="{html.escape(annee_attr, quote=True)}">'
+                    f'<img src="{url_image}" alt="Affiche du film">'
                     if affiche_valide
                     else creer_affiche_maison(film["titre"], film["annee"])
                 )
-                classe_hero_fiche = (
-                    "hero-poster-fiche affiche-chargement"
-                    if affiche_valide
-                    else "hero-poster-fiche"
-                )
                 st.markdown(
                     '<div class="hero-poster-enveloppe">'
-                    f'<div class="{classe_hero_fiche}">{poster_interne}</div>'
+                    f'<div class="hero-poster-fiche">{poster_interne}</div>'
                     f"{bouton_coeur}"
                     "</div>",
                     unsafe_allow_html=True,
@@ -4131,10 +4037,8 @@ def afficher_hero_affiche(film, mode_fiche=False, film_contexte=None, page_conte
             else:
                 st.markdown(
                     '<div class="hero-poster-enveloppe">'
-                    f'<a class="hero-poster affiche-chargement" href="{lien}" target="_self">'
-                    f'<img class="affiche-img" src="{url_image}" alt="Affiche du film" '
-                    f'data-titre="{html.escape(str(film["titre"]), quote=True)}" '
-                    f'data-annee="{html.escape(annee_attr, quote=True)}">'
+                    f'<a class="hero-poster" href="{lien}" target="_self">'
+                    f'<img src="{url_image}" alt="Affiche du film">'
                     "</a>"
                     f"{bouton_coeur}"
                     "</div>",
@@ -4291,16 +4195,9 @@ def construire_carte_film_html(
     if affiche_valide:
         url_image = html.escape(f"{URL_BASE_AFFICHE}{film['affiche']}")
         attribut_lazy = ' loading="lazy"' if lazy_image else ""
-        annee_attr = str(int(film["annee"])) if pd.notna(film.get("annee")) else ""
-        poster_html = (
-            f'<img class="affiche-img" src="{url_image}" alt="Affiche du film"{attribut_lazy} '
-            f'data-titre="{html.escape(str(film["titre"]), quote=True)}" '
-            f'data-annee="{html.escape(annee_attr, quote=True)}">'
-        )
-        classe_lien_accueil = "carte-accueil-affiche affiche-chargement"
+        poster_html = f'<img src="{url_image}" alt="Affiche du film"{attribut_lazy}>'
     else:
         poster_html = creer_affiche_maison(film["titre"], film["annee"])
-        classe_lien_accueil = "carte-accueil-affiche"
 
     titre_html = html.escape(str(film["titre"]))
     etoiles = formater_etoiles(film["note_imdb"])
@@ -4310,7 +4207,7 @@ def construire_carte_film_html(
     lignes_carte = [
         f'<div class="{classe_carte}">',
         '<div class="affiche-enveloppe">',
-        f'<a class="{classe_lien_accueil}" href="{lien}" target="_self">'
+        f'<a class="carte-accueil-affiche" href="{lien}" target="_self">'
         f"{poster_html}"
         "</a>",
         bouton_coeur,
@@ -5298,18 +5195,14 @@ def injecter_defilement_catalogue(
                 const noteHtml = echappHtml(note);
 
                 const posterHtml = affiche
-                    ? '<img class="affiche-img" src="' + echappHtml(BASE_AFFICHE + affiche) +
-                      '" alt="Affiche du film" loading="lazy" decoding="async" data-titre="' +
-                      titreHtml + '" data-annee="' + echappHtml(annee) + '">'
+                    ? '<img src="' + echappHtml(BASE_AFFICHE + affiche) +
+                      '" alt="Affiche du film" loading="lazy" decoding="async">'
                     : '<span class="affiche-maison">' +
                       '<span class="affiche-maison-marque">' + SVG_ORANGE +
                       '<span>Zeste d&#x27;humour</span></span>' +
                       '<span class="affiche-maison-titre">' + titreHtml + '</span>' +
                       '<span class="affiche-maison-annee">' + echappHtml(annee) + '</span>' +
                       '</span>';
-                const classeLien = affiche
-                    ? "carte-catalogue-lien affiche-chargement"
-                    : "carte-catalogue-lien";
 
                 const badgeBaHtml = aBa
                     ? '<span class="carte-catalogue-badge-ba" title="Bande-annonce disponible" ' +
@@ -5346,7 +5239,7 @@ def injecter_defilement_catalogue(
                 const carte = doc.createElement("div");
                 carte.className = "carte-catalogue";
                 carte.innerHTML =
-                    '<a class="' + classeLien + '" href="' + lienFilm + '" target="_self">' +
+                    '<a class="carte-catalogue-lien" href="' + lienFilm + '" target="_self">' +
                     posterHtml +
                     badgeBaHtml +
                     '<span class="carte-catalogue-voile"></span>' +
@@ -6292,108 +6185,6 @@ def injecter_panneau_ma_liste():
         """,
         height=0,
     )
-
-
-def injecter_chargement_affiches():
-    """Gère le reflet skeleton, l'apparition en fondu (250 ms) et le secours si image en erreur."""
-    script_html = """
-        <script>
-        (function () {
-            const parentWin = window.parent;
-            if (!parentWin) return;
-            const doc = parentWin.document;
-            const SVG_ORANGE = __SVG_ORANGE__;
-
-            function creerAfficheMaisonEl(titre, annee) {
-                const wrap = doc.createElement("span");
-                wrap.className = "affiche-maison";
-
-                const marque = doc.createElement("span");
-                marque.className = "affiche-maison-marque";
-                marque.innerHTML = SVG_ORANGE;
-                const nom = doc.createElement("span");
-                nom.textContent = "Zeste d'humour";
-                marque.appendChild(nom);
-
-                const titreEl = doc.createElement("span");
-                titreEl.className = "affiche-maison-titre";
-                titreEl.textContent = titre || "";
-
-                const anneeEl = doc.createElement("span");
-                anneeEl.className = "affiche-maison-annee";
-                anneeEl.textContent = annee || "";
-
-                wrap.appendChild(marque);
-                wrap.appendChild(titreEl);
-                wrap.appendChild(anneeEl);
-                return wrap;
-            }
-
-            function preparerImage(img) {
-                if (!img || img.getAttribute("data-skel-lie") === "1") return;
-                img.setAttribute("data-skel-lie", "1");
-
-                const conteneur = img.closest(
-                    ".affiche-chargement, a.hero-poster, .hero-poster-fiche, a.carte-accueil-affiche, a.carte-catalogue-lien"
-                );
-
-                function marquerChargee() {
-                    if (conteneur) conteneur.classList.remove("affiche-chargement");
-                    img.classList.add("est-chargee");
-                }
-
-                function marquerErreur() {
-                    if (conteneur) conteneur.classList.remove("affiche-chargement");
-                    if (!img.isConnected) return;
-                    const maison = creerAfficheMaisonEl(
-                        img.getAttribute("data-titre") || "",
-                        img.getAttribute("data-annee") || ""
-                    );
-                    img.replaceWith(maison);
-                }
-
-                if (img.complete) {
-                    if (img.naturalWidth > 0) {
-                        marquerChargee();
-                    } else {
-                        marquerErreur();
-                    }
-                    return;
-                }
-
-                if (conteneur) conteneur.classList.add("affiche-chargement");
-                img.addEventListener("load", marquerChargee, { once: true });
-                img.addEventListener("error", marquerErreur, { once: true });
-            }
-
-            function analyserTout() {
-                const imgs = doc.querySelectorAll("img.affiche-img:not([data-skel-lie])");
-                for (const img of imgs) {
-                    preparerImage(img);
-                }
-            }
-
-            if (parentWin.__zesteAffichesNettoyage) {
-                parentWin.__zesteAffichesNettoyage();
-            }
-
-            const racine =
-                doc.querySelector('[data-testid="stMainBlockContainer"]') || doc.body;
-            let observer = null;
-            if (racine && typeof MutationObserver !== "undefined") {
-                observer = new MutationObserver(analyserTout);
-                observer.observe(racine, { childList: true, subtree: true });
-            }
-
-            parentWin.__zesteAffichesNettoyage = function () {
-                if (observer) observer.disconnect();
-            };
-
-            analyserTout();
-        })();
-        </script>
-        """.replace("__SVG_ORANGE__", json.dumps(SVG_ORANGE).replace("</", "<\\/"))
-    components.html(script_html, height=0)
 
 
 def injecter_mode_noel():
@@ -7801,7 +7592,6 @@ if page_active == "catalogue":
 elif page_active == "ma-liste" and favoris_actifs:
     injecter_panneau_ma_liste()
 injecter_lecteur_bande_annonce()
-injecter_chargement_affiches()
 injecter_animations_cinema()
 if MODE_NOEL_DISPONIBLE:
     injecter_mode_noel()
