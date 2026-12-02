@@ -876,9 +876,10 @@ def appliquer_style():
         .st-key-hero_actions a.hero-bouton:visited,
         .st-key-hero_actions a.hero-bouton-contour,
         .st-key-hero_actions a.hero-bouton-contour:visited,
+        .st-key-hero_actions a.hero-bouton-ba,
+        .st-key-hero_actions a.hero-bouton-ba:visited,
         .st-key-hero_actions a.hero-bouton-youtube,
-        .st-key-hero_actions a.hero-bouton-youtube:visited,
-        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] button {
+        .st-key-hero_actions a.hero-bouton-youtube:visited {
             box-sizing: border-box;
             display: inline-flex;
             align-items: center;
@@ -901,34 +902,37 @@ def appliquer_style():
         .st-key-hero_actions a.hero-bouton:visited,
         .st-key-hero_actions a.hero-bouton-contour,
         .st-key-hero_actions a.hero-bouton-contour:visited,
-        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] button {
+        .st-key-hero_actions a.hero-bouton-ba,
+        .st-key-hero_actions a.hero-bouton-ba:visited {
             padding: 0 1.25rem;
         }
         .st-key-hero_actions a.hero-bouton,
         .st-key-hero_actions a.hero-bouton:visited,
-        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] [data-testid="stBaseButton-primary"] {
+        .st-key-hero_actions a.hero-bouton-ba-primaire,
+        .st-key-hero_actions a.hero-bouton-ba-primaire:visited {
             background-color: #FC7138;
             border: 1.5px solid #FC7138;
             color: #FFFFFF;
         }
         .st-key-hero_actions a.hero-bouton:hover,
-        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] [data-testid="stBaseButton-primary"]:hover {
+        .st-key-hero_actions a.hero-bouton-ba-primaire:hover {
             background-color: #e45e27;
             border-color: #ff824f;
             color: #FFFFFF;
             transform: translateY(-1px);
         }
-        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] [data-testid="stBaseButton-secondary"],
         .st-key-hero_actions a.hero-bouton-contour,
         .st-key-hero_actions a.hero-bouton-contour:visited,
+        .st-key-hero_actions a.hero-bouton-ba-contour,
+        .st-key-hero_actions a.hero-bouton-ba-contour:visited,
         .st-key-hero_actions a.hero-bouton-youtube,
         .st-key-hero_actions a.hero-bouton-youtube:visited {
             background-color: transparent;
             border: 1.5px solid #FBF7EE;
             color: #FBF7EE;
         }
-        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] [data-testid="stBaseButton-secondary"]:hover,
         .st-key-hero_actions a.hero-bouton-contour:hover,
+        .st-key-hero_actions a.hero-bouton-ba-contour:hover,
         .st-key-hero_actions a.hero-bouton-youtube:hover {
             background-color: rgba(251, 247, 238, 0.14);
             border-color: #FFFFFF;
@@ -950,15 +954,7 @@ def appliquer_style():
             width: 22px;
             height: 16px;
         }
-        .st-key-hero_actions [class*="st-key-btn_bande_annonce_"] button p {
-            margin: 0;
-            font-family: inherit;
-            font-size: inherit;
-            font-weight: inherit;
-            line-height: 1;
-            color: inherit;
-        }
-        [class*="st-key-btn_bande_annonce_"] button::before {
+        .st-key-hero_actions a.hero-bouton-ba::before {
             content: "";
             display: inline-block;
             width: 0.95em;
@@ -968,7 +964,7 @@ def appliquer_style():
             -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='6 4 20 12 6 20 6 4'/%3E%3C/svg%3E") center/contain no-repeat;
             mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='6 4 20 12 6 20 6 4'/%3E%3C/svg%3E") center/contain no-repeat;
         }
-        .st-key-btn_bande_annonce_vo button::after {
+        .st-key-hero_actions a.hero-bouton-ba.est-vo::after {
             content: "VO";
             font-size: 0.68em;
             font-weight: 700;
@@ -978,6 +974,154 @@ def appliquer_style():
             border-radius: 4px;
             border: 1px solid currentColor;
             opacity: 0.9;
+        }
+        .st-key-hero_actions a.hero-bouton-ba:focus-visible {
+            outline: 2px solid #FC7138;
+            outline-offset: 2px;
+        }
+
+        /* Lecteur de bande-annonce plein écran façon streaming */
+        @keyframes zesteFonduLecteur {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .lecteur-ba-calque {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: rgba(10, 8, 7, 0.9);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: clamp(0.75rem, 2.5vw, 2rem);
+            animation: zesteFonduLecteur 0.16s ease-out;
+        }
+        .lecteur-ba-calque[hidden] {
+            display: none !important;
+        }
+        .lecteur-ba-boite {
+            width: min(1100px, 90vw, calc((90vh - 110px) * 16 / 9));
+            max-width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+        }
+        .lecteur-ba-entete {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+        .lecteur-ba-titre-bloc {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            min-width: 0;
+        }
+        .lecteur-ba-titre {
+            font-family: 'PT Sans Narrow', sans-serif;
+            color: #FFFFFF;
+            font-size: clamp(1.35rem, 2.8vh, 1.95rem);
+            font-weight: 700;
+            line-height: 1.1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .lecteur-ba-badge-vo {
+            flex-shrink: 0;
+            color: #FBF7EE;
+            font-size: 0.78rem;
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: 0.04em;
+            padding: 0.18rem 0.42rem;
+            border-radius: 4px;
+            border: 1px solid rgba(251, 247, 238, 0.75);
+        }
+        .lecteur-ba-badge-vo[hidden] {
+            display: none !important;
+        }
+        .lecteur-ba-fermer {
+            box-sizing: border-box;
+            flex-shrink: 0;
+            width: 40px;
+            height: 40px;
+            min-width: 40px;
+            min-height: 40px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background-color: rgba(43, 36, 32, 0.88);
+            color: #FFFFFF;
+            font-size: 1.15rem;
+            font-weight: 700;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .lecteur-ba-fermer:hover {
+            background-color: #FC7138;
+            border-color: #FC7138;
+        }
+        .lecteur-ba-fermer:focus-visible {
+            outline: 2px solid #FC7138;
+            outline-offset: 2px;
+        }
+        .lecteur-ba-video {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background-color: #000000;
+            border: 1px solid #362D27;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72);
+        }
+        .lecteur-ba-video iframe {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+            display: block;
+        }
+        .lecteur-ba-pied {
+            display: flex;
+            justify-content: center;
+        }
+        .lecteur-ba-pied[hidden] {
+            display: none !important;
+        }
+        a.lecteur-ba-vf,
+        a.lecteur-ba-vf:visited {
+            box-sizing: border-box;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            height: 42px;
+            min-height: 42px;
+            padding: 0 1.2rem;
+            border-radius: 8px;
+            background-color: rgba(43, 36, 32, 0.75);
+            border: 1.5px solid #FBF7EE;
+            color: #FBF7EE;
+            font-size: 0.92rem;
+            font-weight: 600;
+            line-height: 1;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+        a.lecteur-ba-vf:hover {
+            background-color: rgba(251, 247, 238, 0.14);
+            border-color: #FFFFFF;
+            color: #FFFFFF;
         }
 
         /* Barre des catégories façon streaming (texte souligné à gauche) et pagination ronde à droite */
@@ -1717,6 +1861,31 @@ def appliquer_style():
                 text-align: center;
                 line-height: 1.4;
             }
+            .lecteur-ba-calque {
+                padding: 0.75rem;
+            }
+            .lecteur-ba-boite {
+                width: 100%;
+                gap: 0.65rem;
+            }
+            .lecteur-ba-titre {
+                white-space: normal;
+                font-size: 1.25rem;
+            }
+            a.lecteur-ba-vf {
+                width: 100%;
+                font-size: 0.86rem;
+                white-space: normal;
+                text-align: center;
+                height: auto;
+                min-height: 42px;
+                padding: 0.55rem 0.9rem;
+            }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .lecteur-ba-calque {
+                animation: none;
+            }
         }
         @media (max-width: 672px) {
             .grille-cartes-accueil {
@@ -2020,24 +2189,6 @@ def lien_bande_annonce(film):
     return f"https://www.youtube.com/results?search_query={urllib.parse.quote_plus(requete)}"
 
 
-def ouvrir_dialogue_bande_annonce(titre, youtube_id, url_vf):
-    """Ouvre une fenêtre modale avec la bande-annonce YouTube intégrée et un lien VF."""
-
-    @st.dialog(titre, width="large")
-    def afficher_contenu():
-        url_youtube = f"https://www.youtube.com/watch?v={urllib.parse.quote(youtube_id)}"
-        st.video(url_youtube)
-        st.markdown(
-            f'<a class="hero-lien-discret" href="{html.escape(url_vf, quote=True)}" '
-            'target="_blank" rel="noopener">'
-            f"<span>Voir la version française sur YouTube</span>{SVG_FLECHE_EXTERNE}"
-            "</a>",
-            unsafe_allow_html=True,
-        )
-
-    afficher_contenu()
-
-
 def afficher_hero_affiche(film, mode_fiche=False, film_contexte=None, page_contexte=None):
     """Affiche le grand bandeau sombre à fond flouté (accueil « À l'affiche » ou fiche du film choisi)."""
     affiche_valide = pd.notna(film["affiche"]) and str(film["affiche"]).strip() != ""
@@ -2169,14 +2320,30 @@ def afficher_hero_affiche(film, mode_fiche=False, film_contexte=None, page_conte
                         )
 
                     if youtube_id:
-                        cle_bouton = (
-                            "btn_bande_annonce_fr"
-                            if film.get("langue_originale") == "fr"
-                            else "btn_bande_annonce_vo"
+                        est_vo = film.get("langue_originale") != "fr"
+                        url_youtube_html = html.escape(
+                            f"https://www.youtube.com/watch?v={urllib.parse.quote(youtube_id)}",
+                            quote=True,
                         )
-                        type_bouton = "primary" if mode_fiche else "secondary"
-                        if st.button("Bande-annonce", key=cle_bouton, type=type_bouton):
-                            ouvrir_dialogue_bande_annonce(str(film["titre"]), youtube_id, url_vf)
+                        classe_ba = (
+                            "hero-bouton-ba hero-bouton-ba-primaire"
+                            if mode_fiche
+                            else "hero-bouton-ba hero-bouton-ba-contour"
+                        )
+                        if est_vo:
+                            classe_ba += " est-vo"
+                        st.markdown(
+                            '<div class="hero-lien-box">'
+                            f'<a class="{classe_ba}" href="{url_youtube_html}" '
+                            'target="_blank" rel="noopener" '
+                            f'data-youtube-id="{html.escape(youtube_id, quote=True)}" '
+                            f'data-titre="{titre_html}" '
+                            f'data-url-vf="{url_vf_html}" '
+                            f'data-est-vo="{"1" if est_vo else "0"}">'
+                            "<span>Bande-annonce</span>"
+                            "</a></div>",
+                            unsafe_allow_html=True,
+                        )
                         st.markdown(
                             '<div class="hero-lien-box">'
                             f'<a class="hero-bouton-youtube" href="{url_vf_html}" '
@@ -2534,6 +2701,7 @@ def injecter_sons(sons_actifs):
 
             // Survol d'une affiche ou carte : au plus un « tic » toutes les 150 ms, sans répétition sur la même carte
             function surSurvol(e) {{
+                if (doc.querySelector(".lecteur-ba-calque:not([hidden])")) return;
                 const cible = e.target && e.target.closest ? e.target.closest(SELECTEUR_SURVOL) : null;
                 if (!cible) {{
                     dernierElementSurvol = null;
@@ -2556,6 +2724,7 @@ def injecter_sons(sons_actifs):
 
             // Clic sans limite de 150 ms : distingue catégories/flèches, Un zeste de hasard et clics standard
             function surClic(e) {{
+                if (doc.querySelector(".lecteur-ba-calque:not([hidden])")) return;
                 const cible = e.target && e.target.closest ? e.target.closest(SELECTEUR_CLIC) : null;
                 if (!cible) return;
                 if (
@@ -2985,6 +3154,202 @@ def injecter_navigation_categories():
     )
 
 
+def injecter_lecteur_bande_annonce():
+    """Ouvre un lecteur plein écran sans rechargement au clic sur un bouton bande-annonce."""
+    script_html = """
+        <script>
+        (function () {
+            const parentWin = window.parent;
+            if (!parentWin) return;
+            const doc = parentWin.document;
+            const SVG_FLECHE_EXTERNE = __SVG_FLECHE_EXTERNE__;
+
+            let dernierDeclencheur = null;
+
+            function obtenirOuCreerCalque() {
+                let calque = doc.getElementById("zeste-lecteur-ba");
+                if (calque) return calque;
+
+                calque = doc.createElement("div");
+                calque.id = "zeste-lecteur-ba";
+                calque.className = "lecteur-ba-calque";
+                calque.setAttribute("role", "dialog");
+                calque.setAttribute("aria-modal", "true");
+                calque.setAttribute("aria-labelledby", "zeste-lecteur-ba-titre");
+                calque.hidden = true;
+
+                const boite = doc.createElement("div");
+                boite.className = "lecteur-ba-boite";
+
+                const entete = doc.createElement("div");
+                entete.className = "lecteur-ba-entete";
+
+                const titreBloc = doc.createElement("div");
+                titreBloc.className = "lecteur-ba-titre-bloc";
+
+                const titreEl = doc.createElement("span");
+                titreEl.id = "zeste-lecteur-ba-titre";
+                titreEl.className = "lecteur-ba-titre";
+
+                const badgeVo = doc.createElement("span");
+                badgeVo.className = "lecteur-ba-badge-vo";
+                badgeVo.textContent = "VO";
+                badgeVo.hidden = true;
+
+                titreBloc.appendChild(titreEl);
+                titreBloc.appendChild(badgeVo);
+
+                const boutonFermer = doc.createElement("button");
+                boutonFermer.type = "button";
+                boutonFermer.className = "lecteur-ba-fermer";
+                boutonFermer.setAttribute("aria-label", "Fermer la bande-annonce");
+                boutonFermer.textContent = "✕";
+
+                entete.appendChild(titreBloc);
+                entete.appendChild(boutonFermer);
+
+                const conteneurVideo = doc.createElement("div");
+                conteneurVideo.className = "lecteur-ba-video";
+
+                const pied = doc.createElement("div");
+                pied.className = "lecteur-ba-pied";
+
+                const lienVf = doc.createElement("a");
+                lienVf.className = "lecteur-ba-vf";
+                lienVf.target = "_blank";
+                lienVf.rel = "noopener";
+                lienVf.innerHTML =
+                    "<span>Chercher la version française sur YouTube</span>" + SVG_FLECHE_EXTERNE;
+
+                pied.appendChild(lienVf);
+
+                boite.appendChild(entete);
+                boite.appendChild(conteneurVideo);
+                boite.appendChild(pied);
+                calque.appendChild(boite);
+                doc.body.appendChild(calque);
+
+                return calque;
+            }
+
+            function fermerLecteur() {
+                const calque = doc.getElementById("zeste-lecteur-ba");
+                if (!calque || calque.hidden) return;
+
+                const conteneurVideo = calque.querySelector(".lecteur-ba-video");
+                if (conteneurVideo) {
+                    conteneurVideo.innerHTML = "";
+                }
+                calque.hidden = true;
+
+                doc.body.style.overflow = parentWin.__zesteOverflowBodyAvantBa || "";
+                doc.documentElement.style.overflow = parentWin.__zesteOverflowHtmlAvantBa || "";
+
+                if (dernierDeclencheur && dernierDeclencheur.isConnected) {
+                    dernierDeclencheur.focus();
+                }
+                dernierDeclencheur = null;
+            }
+
+            function ouvrirLecteur(bouton) {
+                const youtubeId = (bouton.getAttribute("data-youtube-id") || "").trim();
+                if (!youtubeId) return;
+
+                const titre = bouton.getAttribute("data-titre") || "Bande-annonce";
+                const urlVf = bouton.getAttribute("data-url-vf") || "";
+                const estVo = bouton.getAttribute("data-est-vo") === "1";
+
+                const calque = obtenirOuCreerCalque();
+                const titreEl = calque.querySelector(".lecteur-ba-titre");
+                const badgeVo = calque.querySelector(".lecteur-ba-badge-vo");
+                const conteneurVideo = calque.querySelector(".lecteur-ba-video");
+                const pied = calque.querySelector(".lecteur-ba-pied");
+                const lienVf = calque.querySelector("a.lecteur-ba-vf");
+                const boutonFermer = calque.querySelector(".lecteur-ba-fermer");
+
+                if (titreEl) titreEl.textContent = titre;
+                if (badgeVo) badgeVo.hidden = !estVo;
+                if (pied && lienVf) {
+                    if (urlVf) {
+                        lienVf.setAttribute("href", urlVf);
+                        pied.hidden = false;
+                    } else {
+                        pied.hidden = true;
+                    }
+                }
+
+                if (conteneurVideo) {
+                    conteneurVideo.innerHTML = "";
+                    const iframe = doc.createElement("iframe");
+                    iframe.src =
+                        "https://www.youtube-nocookie.com/embed/" +
+                        encodeURIComponent(youtubeId) +
+                        "?autoplay=1&rel=0&playsinline=1";
+                    iframe.title = titre;
+                    iframe.allow = "autoplay; fullscreen; encrypted-media";
+                    iframe.setAttribute("allowfullscreen", "");
+                    iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+                    conteneurVideo.appendChild(iframe);
+                }
+
+                if (calque.hidden) {
+                    parentWin.__zesteOverflowBodyAvantBa = doc.body.style.overflow;
+                    parentWin.__zesteOverflowHtmlAvantBa = doc.documentElement.style.overflow;
+                }
+                doc.body.style.overflow = "hidden";
+                doc.documentElement.style.overflow = "hidden";
+
+                dernierDeclencheur = bouton;
+                calque.hidden = false;
+                if (boutonFermer) {
+                    boutonFermer.focus();
+                }
+            }
+
+            function surClicLecteur(e) {
+                const boutonBa =
+                    e.target && e.target.closest
+                        ? e.target.closest("a.hero-bouton-ba[data-youtube-id]")
+                        : null;
+                if (boutonBa) {
+                    e.preventDefault();
+                    ouvrirLecteur(boutonBa);
+                    return;
+                }
+
+                const calque = doc.getElementById("zeste-lecteur-ba");
+                if (!calque || calque.hidden) return;
+
+                if (
+                    e.target === calque ||
+                    (e.target && e.target.closest && e.target.closest(".lecteur-ba-fermer"))
+                ) {
+                    fermerLecteur();
+                }
+            }
+
+            function surToucheLecteur(e) {
+                if (e.key === "Escape") {
+                    fermerLecteur();
+                }
+            }
+
+            if (parentWin.__zesteLecteurBaNettoyage) {
+                parentWin.__zesteLecteurBaNettoyage();
+            }
+            doc.addEventListener("click", surClicLecteur, false);
+            doc.addEventListener("keydown", surToucheLecteur, false);
+            parentWin.__zesteLecteurBaNettoyage = function () {
+                doc.removeEventListener("click", surClicLecteur, false);
+                doc.removeEventListener("keydown", surToucheLecteur, false);
+            };
+        })();
+        </script>
+    """
+    script_html = script_html.replace("__SVG_FLECHE_EXTERNE__", json.dumps(SVG_FLECHE_EXTERNE))
+    components.html(script_html, height=0)
+
+
 # 1. Barre de navigation sombre commune à toutes les pages
 col_logo, col_recherche, col_ma_liste, col_hasard, col_son = st.columns(
     [2.05, 3.85, 1.25, 1.4, 0.45],
@@ -3213,7 +3578,8 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Activation des sons discrets, favoris et navigation des catégories sans rechargement dans la page parente
+# Activation des sons discrets, favoris, navigation des catégories et lecteur vidéo sans rechargement
 injecter_sons(st.session_state["sons_actifs"])
 injecter_gestion_favoris()
 injecter_navigation_categories()
+injecter_lecteur_bande_annonce()
