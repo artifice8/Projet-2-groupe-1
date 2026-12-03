@@ -1,0 +1,22 @@
+[theme]
+# Thème sombre « salle de cinéma » pour « Zeste d'humour »
+base = "dark"
+
+# Fond principal brun très foncé
+backgroundColor = "#1E1916"
+
+# Fond secondaire brun foncé pour les cartes, champs et blocs dépliables
+secondaryBackgroundColor = "#2B2420"
+
+# Couleur principale orange Zeste d'humour (boutons, onglets actifs, accents)
+primaryColor = "#FC7138"
+
+# Couleur du texte crème très lisible sur fond sombre
+textColor = "#FBF7EE"
+
+# Police sans empattement moderne et facile à lire
+font = "sans serif"
+
+[client]
+# Masque la barre d'outils développeur Streamlit (Deploy et menu)
+toolbarMode = "viewer"
