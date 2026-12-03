@@ -114,7 +114,11 @@ MOIS_FR = (
 )
 MAX_FAVORIS = 50
 FILMS_PAR_LOT_CATALOGUE = 48
-ORIGINES_CATALOGUE = {"tous": "Tous", "fr": "Français", "intl": "Internationaux"}
+ORIGINES_CATALOGUE = {
+    "tous": "Tous",
+    "fr": "Productions françaises",
+    "intl": "Internationales",
+}
 EPOQUES_CATALOGUE = (
     ("60s", 1960, 1969),
     ("70s", 1970, 1979),
@@ -351,6 +355,129 @@ GENRES_FR = {
     "Western": "Western",
 }
 
+# Dictionnaire pour traduire les 119 pays de production du catalogue uniquement à l'affichage
+PAYS_FR = {
+    "Afghanistan": "Afghanistan",
+    "Albania": "Albanie",
+    "Algeria": "Algérie",
+    "Argentina": "Argentine",
+    "Armenia": "Arménie",
+    "Australia": "Australie",
+    "Austria": "Autriche",
+    "Azerbaijan": "Azerbaïdjan",
+    "Bangladesh": "Bangladesh",
+    "Belgium": "Belgique",
+    "Benin": "Bénin",
+    "Bhutan": "Bhoutan",
+    "Bosnia and Herzegovina": "Bosnie-Herzégovine",
+    "Brazil": "Brésil",
+    "Bulgaria": "Bulgarie",
+    "Burkina Faso": "Burkina Faso",
+    "Burundi": "Burundi",
+    "Cameroon": "Cameroun",
+    "Canada": "Canada",
+    "Chile": "Chili",
+    "China": "Chine",
+    "Colombia": "Colombie",
+    "Congo": "Congo",
+    "Cote D'Ivoire": "Côte d'Ivoire",
+    "Croatia": "Croatie",
+    "Cuba": "Cuba",
+    "Cyprus": "Chypre",
+    "Czech Republic": "Tchéquie",
+    "Czechoslovakia": "Tchécoslovaquie",
+    "Denmark": "Danemark",
+    "Egypt": "Égypte",
+    "Estonia": "Estonie",
+    "Finland": "Finlande",
+    "France": "France",
+    "Gabon": "Gabon",
+    "Georgia": "Géorgie",
+    "Germany": "Allemagne",
+    "Ghana": "Ghana",
+    "Greece": "Grèce",
+    "Greenland": "Groenland",
+    "Guatemala": "Guatemala",
+    "Guinea": "Guinée",
+    "Haiti": "Haïti",
+    "Hong Kong": "Hong Kong",
+    "Hungary": "Hongrie",
+    "Iceland": "Islande",
+    "India": "Inde",
+    "Indonesia": "Indonésie",
+    "Iran": "Iran",
+    "Iraq": "Irak",
+    "Ireland": "Irlande",
+    "Israel": "Israël",
+    "Italy": "Italie",
+    "Japan": "Japon",
+    "Jordan": "Jordanie",
+    "Kazakhstan": "Kazakhstan",
+    "Kenya": "Kenya",
+    "Kosovo": "Kosovo",
+    "Kyrgyz Republic": "Kirghizistan",
+    "Latvia": "Lettonie",
+    "Lebanon": "Liban",
+    "Lithuania": "Lituanie",
+    "Luxembourg": "Luxembourg",
+    "Macedonia": "Macédoine",
+    "Madagascar": "Madagascar",
+    "Malaysia": "Malaisie",
+    "Mali": "Mali",
+    "Malta": "Malte",
+    "Martinique": "Martinique",
+    "Mauritania": "Mauritanie",
+    "Mexico": "Mexique",
+    "Morocco": "Maroc",
+    "Myanmar": "Birmanie",
+    "Nepal": "Népal",
+    "Netherlands": "Pays-Bas",
+    "Netherlands Antilles": "Antilles néerlandaises",
+    "New Zealand": "Nouvelle-Zélande",
+    "Niger": "Niger",
+    "Nigeria": "Nigeria",
+    "Norway": "Norvège",
+    "Palestinian Territory": "Palestine",
+    "Papua New Guinea": "Papouasie-Nouvelle-Guinée",
+    "Peru": "Pérou",
+    "Philippines": "Philippines",
+    "Poland": "Pologne",
+    "Portugal": "Portugal",
+    "Qatar": "Qatar",
+    "Romania": "Roumanie",
+    "Russia": "Russie",
+    "Senegal": "Sénégal",
+    "Serbia": "Serbie",
+    "Serbia and Montenegro": "Serbie-et-Monténégro",
+    "Singapore": "Singapour",
+    "Slovakia": "Slovaquie",
+    "Slovenia": "Slovénie",
+    "South Africa": "Afrique du Sud",
+    "South Korea": "Corée du Sud",
+    "Soviet Union": "Union soviétique",
+    "Spain": "Espagne",
+    "Sri Lanka": "Sri Lanka",
+    "Swaziland": "Eswatini",
+    "Sweden": "Suède",
+    "Switzerland": "Suisse",
+    "Taiwan": "Taïwan",
+    "Tajikistan": "Tadjikistan",
+    "Thailand": "Thaïlande",
+    "Tunisia": "Tunisie",
+    "Turkey": "Turquie",
+    "Ukraine": "Ukraine",
+    "United Arab Emirates": "Émirats arabes unis",
+    "United Kingdom": "Royaume-Uni",
+    "United States of America": "États-Unis",
+    "Uruguay": "Uruguay",
+    "Uzbekistan": "Ouzbékistan",
+    "Venezuela": "Venezuela",
+    "Yemen": "Yémen",
+    "Yugoslavia": "Yougoslavie",
+    "Zaire": "Zaïre",
+    "Zambia": "Zambie",
+}
+
 
 @st.cache_data
 def charger_donnees():
@@ -481,6 +608,26 @@ def traduire_genres(genres_texte):
     genres_separes = [g.strip() for g in str(genres_texte).split(",") if g.strip()]
     genres_traduits = [GENRES_FR.get(g, g) for g in genres_separes]
     return " · ".join(genres_traduits)
+
+
+def formater_pays_production_fr(pays_texte, limite=3):
+    """Traduit les pays de production en français et limite leur nombre à `limite`."""
+    if pd.isna(pays_texte) or str(pays_texte).strip() == "":
+        return ""
+    pays_separes = [p.strip() for p in str(pays_texte).split(",") if p.strip()]
+    if limite is not None:
+        pays_separes = pays_separes[:limite]
+    pays_traduits = [PAYS_FR.get(p, p) for p in pays_separes]
+    return ", ".join(pays_traduits)
+
+
+def _masque_production_francaise(catalogue):
+    """Indique pour chaque film si `France` figure dans son champ `pays_production`."""
+    if "pays_production" not in catalogue.columns:
+        return pd.Series(False, index=catalogue.index)
+    return catalogue["pays_production"].fillna("").apply(
+        lambda val: any(pays.strip() == "France" for pays in str(val).split(","))
+    )
 
 
 def formater_duree(duree_min):
@@ -1287,6 +1434,13 @@ def appliquer_style():
             margin: 0 0 0.7rem 0;
             text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
         }
+        .hero-production {
+            color: #CBBFAD;
+            font-size: clamp(0.76rem, 1.3vh, 0.86rem);
+            line-height: 1.3;
+            margin: 0 0 0.35rem 0;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+        }
         .st-key-hero_infos > [data-testid="stElementContainer"]:first-child p:last-child {
             margin-bottom: 0;
         }
@@ -1300,10 +1454,13 @@ def appliquer_style():
             margin-top: 1.25rem;
         }
         .st-key-hero_bandeau_fiche .hero-equipe {
-            margin-bottom: 0.45rem;
+            margin-bottom: 0.22rem;
+        }
+        .st-key-hero_bandeau_fiche .hero-resume {
+            margin-bottom: 0.35rem;
         }
         .st-key-hero_bandeau_fiche .st-key-hero_actions {
-            margin-top: 0.7rem;
+            margin-top: 0.55rem;
         }
         .st-key-hero_actions > [data-testid="stElementContainer"],
         .st-key-hero_actions > [class*="st-key-btn_bande_annonce_"] {
@@ -2200,9 +2357,72 @@ def appliquer_style():
             max-width: 100%;
             margin: 0 !important;
         }
-        .st-key-catalogue_filtres > .st-key-catalogue_origine,
-        .st-key-catalogue_filtres > :has(.st-key-catalogue_origine) {
-            margin-right: 1.2rem !important;
+        .st-key-catalogue_filtres > :has(.catalogue-origine-info) {
+            margin-right: 0.95rem !important;
+            overflow: visible !important;
+        }
+        .st-key-catalogue_filtres > :has(.catalogue-origine-info) [data-testid="stMarkdown"],
+        .st-key-catalogue_filtres > :has(.catalogue-origine-info) [data-testid="stMarkdownContainer"] {
+            overflow: visible !important;
+        }
+        .catalogue-origine-info {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            border-radius: 999px;
+            color: #8f7f70;
+            cursor: help;
+            outline: none;
+            transition: color 0.15s ease;
+        }
+        .catalogue-origine-info svg {
+            display: block;
+            width: 13px;
+            height: 13px;
+            flex-shrink: 0;
+        }
+        .catalogue-origine-info:hover,
+        .catalogue-origine-info:focus-visible {
+            color: #d8c8b6;
+        }
+        .catalogue-origine-info:focus-visible {
+            outline: 2px solid #FC7138;
+            outline-offset: 2px;
+        }
+        .catalogue-origine-infobulle {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 50%;
+            transform: translateX(-50%) translateY(-2px);
+            z-index: 120;
+            width: max-content;
+            max-width: min(290px, 76vw);
+            padding: 0.42rem 0.65rem;
+            border-radius: 8px;
+            background-color: #14100E;
+            border: 1px solid #4a3e36;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+            color: #FBF7EE;
+            font-size: 12px;
+            font-weight: 500;
+            line-height: 1.35;
+            text-align: left;
+            white-space: normal;
+            pointer-events: none;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s linear 0.15s;
+        }
+        .catalogue-origine-info:hover .catalogue-origine-infobulle,
+        .catalogue-origine-info:focus .catalogue-origine-infobulle,
+        .catalogue-origine-info:focus-visible .catalogue-origine-infobulle {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(-50%) translateY(0);
+            transition: opacity 0.15s ease, transform 0.15s ease, visibility 0s;
         }
         .st-key-catalogue_filtres [data-testid="stMarkdown"],
         .st-key-catalogue_filtres [data-testid="stMarkdownContainer"],
@@ -2727,6 +2947,18 @@ def appliquer_style():
                 flex: 0 0 100% !important;
                 width: 100% !important;
                 margin-right: 0 !important;
+            }
+            .st-key-catalogue_filtres > :has(.catalogue-origine-info) {
+                margin-right: 0.45rem !important;
+            }
+            .catalogue-origine-infobulle {
+                left: 0;
+                transform: translateY(-2px);
+            }
+            .catalogue-origine-info:hover .catalogue-origine-infobulle,
+            .catalogue-origine-info:focus .catalogue-origine-infobulle,
+            .catalogue-origine-info:focus-visible .catalogue-origine-infobulle {
+                transform: translateY(0);
             }
             .st-key-catalogue_filtres > .st-key-catalogue_tri,
             .st-key-catalogue_filtres > :has(.st-key-catalogue_tri) {
@@ -5099,12 +5331,12 @@ def construire_index_recherche_catalogue(_catalogue):
 
 
 def filtrer_et_trier_catalogue(catalogue, origine, epoques, genres, tri, recherche=""):
-    """Filtre tout le catalogue selon l'origine, les décennies, les ambiances et la recherche, puis trie."""
+    """Filtre tout le catalogue selon l'origine (pays de production), les décennies, les ambiances et la recherche."""
     masque = pd.Series(True, index=catalogue.index)
     if origine == "fr":
-        masque &= catalogue["langue_originale"] == "fr"
+        masque &= _masque_production_francaise(catalogue)
     elif origine == "intl":
-        masque &= catalogue["langue_originale"] != "fr"
+        masque &= ~_masque_production_francaise(catalogue)
 
     if epoques:
         bornes = {nom: (debut, fin) for nom, debut, fin in EPOQUES_CATALOGUE}
@@ -5473,6 +5705,12 @@ def afficher_hero_affiche(
 
                     if lignes_equipe:
                         lignes_infos.append(f'<p class="hero-equipe">{"<br>".join(lignes_equipe)}</p>')
+
+                    pays_prod = formater_pays_production_fr(film.get("pays_production"), limite=3)
+                    if pays_prod:
+                        lignes_infos.append(
+                            f'<p class="hero-production">Production : {html.escape(pays_prod)}</p>'
+                        )
 
                     prefixe_langue = (
                         '<span class="hero-resume-langue">Résumé (en anglais) : </span>'
@@ -9063,7 +9301,7 @@ elif page_active == "catalogue":
 
     def appliquer_filtres_catalogue():
         """Met à jour uniquement les filtres, réinitialise ?n= et recadre si la barre est hors écran."""
-        orig_lib = st.session_state.get("cat_origine") or "Tous"
+        orig_lib = st.session_state.get("cat_origine") or ORIGINES_CATALOGUE["tous"]
         st.session_state["cat_origine"] = orig_lib
         orig_code = libelle_vers_origine.get(orig_lib, "tous")
 
@@ -9102,7 +9340,10 @@ elif page_active == "catalogue":
         st.session_state["cat_scroll_haut"] = True
         st.session_state["cat_filtres_sync"] = (orig_code, tuple(ep_sel), tuple(gen_sel), tri_code)
 
-    origine_active = libelle_vers_origine.get(st.session_state["cat_origine"] or "Tous", "tous")
+    origine_active = libelle_vers_origine.get(
+        st.session_state["cat_origine"] or ORIGINES_CATALOGUE["tous"],
+        "tous",
+    )
     epoques_actives = [e for e in (st.session_state["cat_epoques"] or []) if e in codes_epoques_valides]
     genres_actifs = [
         genre_fr_vers_code[lib]
@@ -9149,6 +9390,7 @@ elif page_active == "catalogue":
     )
 
     with st.container(horizontal=True, vertical_alignment="center", key="catalogue_filtres"):
+        st.markdown('<span class="catalogue-label-inline">ORIGINE</span>', unsafe_allow_html=True)
         with st.container(key="catalogue_origine"):
             st.segmented_control(
                 "Origine",
@@ -9158,6 +9400,32 @@ elif page_active == "catalogue":
                 key="cat_origine",
                 on_change=appliquer_filtres_catalogue,
             )
+        masque_prod_fr = _masque_production_francaise(data)
+        nb_prod_fr = int(masque_prod_fr.sum())
+        nb_prod_intl = int(len(data) - nb_prod_fr)
+        nb_prod_fr_txt = f"{nb_prod_fr:,}".replace(",", " ")
+        nb_prod_intl_txt = f"{nb_prod_intl:,}".replace(",", " ")
+        ligne_info_fr = (
+            "Productions françaises : films dont la France fait partie des pays de production, "
+            f"coproductions incluses ({nb_prod_fr_txt} films)."
+        )
+        ligne_info_intl = f"Internationales : {nb_prod_intl_txt} films."
+        aria_info_origine = html.escape(f"{ligne_info_fr} {ligne_info_intl}", quote=True)
+        st.markdown(
+            '<span class="catalogue-origine-info" tabindex="0" '
+            f'aria-label="{aria_info_origine}">'
+            '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" '
+            'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            '<circle cx="8" cy="8" r="6.5"/>'
+            '<line x1="8" y1="7.2" x2="8" y2="11.2"/>'
+            '<circle cx="8" cy="4.8" r="0.6" fill="currentColor" stroke="none"/>'
+            "</svg>"
+            '<span class="catalogue-origine-infobulle" role="tooltip">'
+            f"{html.escape(ligne_info_fr)}<br>{html.escape(ligne_info_intl)}"
+            "</span>"
+            "</span>",
+            unsafe_allow_html=True,
+        )
         st.markdown('<span class="catalogue-label-inline">ÉPOQUE</span>', unsafe_allow_html=True)
         with st.container(key="catalogue_epoques"):
             st.pills(

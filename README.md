@@ -92,7 +92,7 @@ python notebook/preparation_catalogue_final.py
 
 ## Système de recommandation ML
 
-**Code :** `notebook/recommandation_films_ml.ipynb`
+**Code :** `notebook/recommandation_film_ml.ipynb`
 **Entrée :** `data/propre/film_complet.csv`
 **Objectif :** à partir d'un film aimé par un spectateur, proposer les 5 films les plus proches du catalogue.
 
@@ -147,3 +147,29 @@ Le modèle ne connaît pas les acteurs, mais il retrouve plusieurs films de Loui
 
 - **Le titre doit être exact** : une faute de frappe empêche de trouver le film.
 - **Le contenu des films n'est pas utilisé** : le résumé et les mots-clés pourraient améliorer les recommandations.
+
+## Application Streamlit : « Zeste d'humour »
+
+**Code :** `app/app.py`
+**Objectif :** faire découvrir le catalogue au public, comme le site d'un cinéma de quartier.
+
+| Page | Contenu |
+|---|---|
+| **Accueil** | un film mis en avant et des sélections : À l'affiche, Comédies françaises cultes, Incontournables, Pour toute la famille |
+| **Programme** | une programmation fictive de la semaine, avec les séances du jour |
+| **Catalogue** | les 3 508 films, avec filtres, tri et recherche |
+| **Fiche film** | résumé en français, équipe du film, bande-annonce et 5 recommandations |
+| **Ma liste** | les films mis en favori, avec leurs recommandations |
+
+Les recommandations viennent du modèle `NearestNeighbors` présenté plus haut.
+
+**Données ajoutées** (dans `app/`) : les résumés traduits en français, l'équipe de chaque film (IMDb) et les bandes-annonces
+(Wikidata), avec les scripts qui les ont produits.
+
+**Films français :** le filtre « Origine » suit le pays de production, coproductions incluses, comme nos statistiques
+(3 121 productions françaises, 387 internationales).
+
+### Limites
+
+- La programmation est fictive : elle sert de démonstration.
+- Seuls 65 films ont une bande-annonce directement intégrée.
